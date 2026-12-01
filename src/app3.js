@@ -281,7 +281,8 @@ function render(){
   applyPrefs();
   if(S.gate){ app.innerHTML = gateHTML(); document.title = 'Milo & Miles'; if(!document.activeElement || document.activeElement === document.body) document.querySelector('.gate input, .gate .gate-main')?.focus(); return; }
   if(!T() && S.screen !== 'settings') S.screen = 'home';
-  const scr = { home:scrHome, overview:scrOverview, itinerary:scrItinerary, budget:scrBudget, settings:scrSettings }[S.screen]();
+  if(S.screen === 'postcards' && T() && T().kind !== 'full') S.screen = 'overview';
+  const scr = { home:scrHome, overview:scrOverview, itinerary:scrItinerary, budget:scrBudget, postcards:scrPostcards, settings:scrSettings }[S.screen]();
   Object.values(MAPS).forEach(M => { if(M && M.el.parentNode) M.el.remove(); });
   // The day strip is rebuilt on every render, which would reset its horizontal scroll to Day 1. Keep the old
   // position, then centre the current day tab if it has been scrolled out of view. Only the strip scrolls here,
@@ -432,7 +433,7 @@ document.addEventListener('click', e => {
   const t = T();
   switch(a){
     case 'gotoday': { const h = findTodayTrip(); if(h){ openTrip(h.t.id, 'itinerary'); S.day = h.i; } } break;
-    case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); break;
+    case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); if(el.dataset.to === 'postcards' && t && t.kind === 'full') S.pcDate = pcPick(t); break;
     case 'syncbtn': if(sync.token){ syncNow(); return; } S.screen = 'settings'; window.scrollTo(0, 0); break;
     case 'syncnow': syncNow(); return;
     case 'savetoken': {
@@ -467,6 +468,13 @@ document.addEventListener('click', e => {
     case 'theme': dev.theme = el.dataset.v; saveDev(); break;
     case 'sz': dev.scale = Math.max(.8, Math.min(1.5, +(dev.scale + .1 * el.dataset.d).toFixed(1))); saveDev(); break;
     case 'print': window.print(); return;
+    case 'pcday': if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.scrollDay = true; break;
+    case 'pcsky': case 'pctemp': case 'pcmood': {
+      const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
+      if(a === 'pcsky'){ if(!PC_SKY.some(x => x[0] === k)) return; e.sky = e.sky.includes(k) ? e.sky.filter(x => x !== k) : [...e.sky, k].slice(-2); }
+      else { const list = a === 'pctemp' ? PC_TEMP : PC_MOOD; if(!list.some(x => x[0] === k)) return; const f = a === 'pctemp' ? 'temp' : 'mood'; e[f] = e[f] === k ? '' : k; }
+      pcTouch(t, e);
+    } break;
     case 'dialog':
       S.dialog = el.dataset.d; S.addErr = null; if(el.dataset.d === 'add'){ resetAdd(); } break;
     case 'gunlock': gateUnlock(); return;
@@ -626,6 +634,13 @@ document.addEventListener('input', e => {
     case 'tripname': trip.tripName = t.value; changed(); break;
     case 'dcity': d.city = t.value; changed(); break;
     case 'dnotes': d.notes = noteValue(t); changed(); break;
+    case 'pchi': case 'pctext': {
+      if(!okDate(S.pcDate)) break;
+      const e = pcEnsure(trip, S.pcDate);
+      if(t.dataset.in === 'pchi') e.hi = t.value.slice(0, PC_HI_MAX); else e.html = noteValue(t);
+      pcTouch(trip, e);
+      const sv = document.getElementById('pcsaved'); if(sv) sv.innerHTML = pcSavedHTML(e);
+    } break;
     case 'ttime': d.logistics[+t.dataset.k].time = t.value; changed(); break;
     case 'tdesc': d.logistics[+t.dataset.k].desc = t.value; changed(); break;
     case 'tnote': d.logistics[+t.dataset.k].note = noteValue(t); changed(); break;

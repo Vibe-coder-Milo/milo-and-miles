@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-49kcqhPE4G+IZUp9kls7wd1XIJSZ3PnJP83K5y1wfFo=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-uCyN3zvhcH7UuN3eOg0nTVgRhS2Y3Dg7mqjgecKbsxY=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -972,6 +972,14 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 .pc-stamp { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-sm); border: 1.5px dashed var(--color-edge); border-radius: 4px; color: var(--color-accent); }
 .pc-stamp .ic { width: 18px; height: 18px; }
 .pc-card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.pc-groups + .field { margin-top: var(--space-md); }
+
+/* Phones: five tabs fit in one row (Postcards no longer hides off the edge); "Today" shrinks to a dot */
+@media (max-width: 40rem) {
+  .tabs { justify-content: space-between; gap: var(--space-xs); }
+  .tab { font-size: var(--text-sm); }
+  .tab .today { position: absolute; top: calc(50% - 14px); right: -9px; width: 8px; height: 8px; padding: 0; border-radius: 50%; font-size: 0; overflow: hidden; }
+}
 </style>
 </head>
 <body>
@@ -2246,7 +2254,7 @@ function bar(){
   const tab = (k, l, extra = '') => `<button type="button" class="tab" data-act="nav" data-to="${esc(k)}" ${S.screen === k ? 'aria-current="page"' : ''} ${k !== 'home' && !t ? 'disabled' : ''}>${l}${extra}</button>`;
   return `<header class="bar"><div class="wrap bar-in">
     <button type="button" class="wordmark" data-act="nav" data-to="home" aria-label="Milo &amp; Miles, home">${I('plane')}Milo &amp; Miles</button>
-    <nav class="tabs" aria-label="Sections">${tab('home','Home')}${tab('overview','Overview')}${tab('itinerary','Itinerary', during ? ' <span class="today">Today</span>' : '')}${tab('budget','Budget')}</nav>
+    <nav class="tabs" aria-label="Sections">${tab('home','Home')}${tab('overview','Overview')}${tab('itinerary','Itinerary', during ? ' <span class="today">Today</span>' : '')}${tab('budget','Budget')}${t && t.kind === 'full' ? tab('postcards','Postcards') : ''}</nav>
     <div class="bar-right">
       <button type="button" class="syncbtn" data-act="syncbtn" data-s="${sy.s}" aria-label="${esc(sy.long)}">${I(sy.ic)}<span class="synctext">${esc(sy.long)}</span><span class="syncshort">${esc(sy.short)}</span></button>
       <button type="button" class="syncbtn setbtn" data-act="nav" data-to="settings" aria-label="Settings" ${S.screen === 'settings' ? 'aria-current="page"' : ''}>${I('gear')}<span class="synctext">Settings</span></button>
@@ -2685,6 +2693,55 @@ function scrBudget(){
       ${t.expenses.length ? `<div class="tablewrap"><table class="ledger"><thead><tr><th scope="col">Date</th><th scope="col">Item</th><th scope="col">Breakdown</th><th scope="col" class="r">Amount</th><th scope="col" class="r">In ${esc(t.baseCurrency)}</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="empty">No expenses yet. Add the flights first, they are usually the biggest cost.</p>`}</section></div>`;
 }
 
+/* ===== Postcards ===== */
+// Which date the Postcards screen opens on: today if it's a trip day, else the first unwritten day of a trip that is
+// past or ongoing, else the first day.
+function pcPick(t){
+  const ds = pcDayDates(t); if(!ds.length) return '';
+  const td = isoLocal(today());
+  if(ds.includes(td)) return td;
+  if(ds[0] <= td){ const f = ds.find(d => !pcHasContent(pcEntry(t, d))); if(f) return f; }
+  return ds[0];
+}
+function pcSavedHTML(e){
+  let tm = ''; if(e && e.at){ const d = new Date(e.at); if(!isNaN(d)) tm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  return tm ? `${I('check','sm')}Saved · last edited ${esc(tm)}` : '';
+}
+function scrPostcards(){
+  const t = T();
+  if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(true)}${noDaysHTML(t)}</div>`;
+  const ds = pcDayDates(t), others = pcOtherDates(t), all = [...ds, ...others];
+  if(!all.includes(S.pcDate)) S.pcDate = pcPick(t) || others[0] || '';
+  const date = S.pcDate, e = pcEntry(t, date), td = isoLocal(today());
+  const dayIdx = ds.indexOf(date), first = t.days.find(d => d.date === date);
+  const city = first ? first.city : '';
+  const tab = (dt, top) => { const w = pcHasContent(pcEntry(t, dt)), dd = t.days.find(d => d.date === dt); return `<button type="button" class="daytab ${w ? '' : 'pc-unwritten'}" data-act="pcday" data-date="${esc(dt)}" aria-current="${dt === date}"><b>${dt === td ? 'Today' : esc(top)}${w ? '<span class="pc-dot"></span>' : ''}</b><span>${dShort(dt)}${dd && dd.city ? ', ' + esc(dd.city) : ''}</span></button>`; };
+  const tabs = ds.map((dt, j) => tab(dt, 'Day ' + (j + 1))).join('') + others.map(dt => tab(dt, 'Other day')).join('');
+  const picks = (act, list, on, label, hint) => `<div class="pc-row"><span>${esc(label)}${hint ? ' · ' + esc(hint) : ''}</span><div class="pc-picks" role="group" aria-label="${esc(label)}">${list.map(([k, l]) => `<button type="button" class="pc-pick" data-act="${esc(act)}" data-k="${esc(k)}" aria-pressed="${on.includes(k)}">${I(({ pcsky:'w-', pctemp:'t-', pcmood:'m-' })[act] + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
+  const sum = pcSummary(t, date);
+  const stops = sum.stops.length ? `<ul class="pc-stops">${sum.stops.map(x => `<li class="k-${esc(x.kind)}"><span>${esc(x.time)}</span><span class="pc-d"></span><span>${esc(x.name)}</span></li>`).join('')}</ul>` : `<p class="empty">Nothing in the Itinerary for this day.</p>`;
+  const spend = sum.total > 0 || sum.top.length || sum.missing
+    ? `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`
+    : `<p class="empty">Nothing in Budget for this day.</p>`;
+  const cnt = pcCount(t); const ee = e || { html:'', sky:[], temp:'', mood:'', hi:'' };
+  return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(false, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
+    <div class="pc-grid">
+      <div class="pc-main">
+        <div class="dayhead"><div><h2 style="font-size:var(--text-display)">${esc(city) || 'Where to?'}</h2><p>${dayIdx > -1 ? `Day ${dayIdx + 1}, ` : 'Other day, '}${dLong(date)}</p><p class="sub">Postcards: ${esc(cnt.written)} of ${esc(cnt.total)} days written</p></div>
+          <div class="chips"><p class="pc-saved" id="pcsaved" role="status">${pcSavedHTML(e)}</p><button type="button" class="btn btn--quiet" data-act="print">Print postcards</button></div></div>
+        <section class="box" aria-labelledby="h-pcq"><div class="sechead"><h3 id="h-pcq">${I('postcard')}How was today?</h3></div>
+          <div class="pc-groups">${picks('pcsky', PC_SKY, ee.sky, 'Sky', 'pick up to 2')}${picks('pctemp', PC_TEMP, [ee.temp], 'Temperature')}${picks('pcmood', PC_MOOD, [ee.mood], 'Mood')}</div>
+          <div class="field"><label for="pchi">Highlight of the day · the front of the postcard</label><input id="pchi" class="input" data-in="pchi" maxlength="${esc(PC_HI_MAX)}" value="${esc(ee.hi)}" placeholder="One line you want to remember"></div></section>
+        <section class="box" aria-labelledby="h-pct"><div class="sechead"><h3 id="h-pct">Your postcard</h3></div>${noteEditor('pctext', 'data-in="pctext"', ee.html, 'The back, in your words', 'What happened today?')}</section>
+      </div>
+      <aside class="pc-aside" aria-label="The day at a glance">
+        <section class="box" aria-labelledby="h-pcw"><div class="sechead"><h3 id="h-pcw">${I('pin')}Where you went</h3></div>${stops}</section>
+        <section class="box" aria-labelledby="h-pcs"><div class="sechead"><h3 id="h-pcs">${I('receipt')}What you spent</h3></div>${spend}</section>
+      </aside>
+    </div>
+    ${''/* print view (T5) goes here */}</div>`;
+}
+
 /* ===== Settings ===== */
 function bioSecHTML(){
   const err = S.bioErr ? `<p class="formerr" role="alert">${I('alert','sm')}${esc(S.bioErr)}</p>` : '';
@@ -3091,7 +3148,8 @@ function render(){
   applyPrefs();
   if(S.gate){ app.innerHTML = gateHTML(); document.title = 'Milo & Miles'; if(!document.activeElement || document.activeElement === document.body) document.querySelector('.gate input, .gate .gate-main')?.focus(); return; }
   if(!T() && S.screen !== 'settings') S.screen = 'home';
-  const scr = { home:scrHome, overview:scrOverview, itinerary:scrItinerary, budget:scrBudget, settings:scrSettings }[S.screen]();
+  if(S.screen === 'postcards' && T() && T().kind !== 'full') S.screen = 'overview';
+  const scr = { home:scrHome, overview:scrOverview, itinerary:scrItinerary, budget:scrBudget, postcards:scrPostcards, settings:scrSettings }[S.screen]();
   Object.values(MAPS).forEach(M => { if(M && M.el.parentNode) M.el.remove(); });
   // The day strip is rebuilt on every render, which would reset its horizontal scroll to Day 1. Keep the old
   // position, then centre the current day tab if it has been scrolled out of view. Only the strip scrolls here,
@@ -3242,7 +3300,7 @@ document.addEventListener('click', e => {
   const t = T();
   switch(a){
     case 'gotoday': { const h = findTodayTrip(); if(h){ openTrip(h.t.id, 'itinerary'); S.day = h.i; } } break;
-    case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); break;
+    case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); if(el.dataset.to === 'postcards' && t && t.kind === 'full') S.pcDate = pcPick(t); break;
     case 'syncbtn': if(sync.token){ syncNow(); return; } S.screen = 'settings'; window.scrollTo(0, 0); break;
     case 'syncnow': syncNow(); return;
     case 'savetoken': {
@@ -3277,6 +3335,13 @@ document.addEventListener('click', e => {
     case 'theme': dev.theme = el.dataset.v; saveDev(); break;
     case 'sz': dev.scale = Math.max(.8, Math.min(1.5, +(dev.scale + .1 * el.dataset.d).toFixed(1))); saveDev(); break;
     case 'print': window.print(); return;
+    case 'pcday': if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.scrollDay = true; break;
+    case 'pcsky': case 'pctemp': case 'pcmood': {
+      const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
+      if(a === 'pcsky'){ if(!PC_SKY.some(x => x[0] === k)) return; e.sky = e.sky.includes(k) ? e.sky.filter(x => x !== k) : [...e.sky, k].slice(-2); }
+      else { const list = a === 'pctemp' ? PC_TEMP : PC_MOOD; if(!list.some(x => x[0] === k)) return; const f = a === 'pctemp' ? 'temp' : 'mood'; e[f] = e[f] === k ? '' : k; }
+      pcTouch(t, e);
+    } break;
     case 'dialog':
       S.dialog = el.dataset.d; S.addErr = null; if(el.dataset.d === 'add'){ resetAdd(); } break;
     case 'gunlock': gateUnlock(); return;
@@ -3436,6 +3501,13 @@ document.addEventListener('input', e => {
     case 'tripname': trip.tripName = t.value; changed(); break;
     case 'dcity': d.city = t.value; changed(); break;
     case 'dnotes': d.notes = noteValue(t); changed(); break;
+    case 'pchi': case 'pctext': {
+      if(!okDate(S.pcDate)) break;
+      const e = pcEnsure(trip, S.pcDate);
+      if(t.dataset.in === 'pchi') e.hi = t.value.slice(0, PC_HI_MAX); else e.html = noteValue(t);
+      pcTouch(trip, e);
+      const sv = document.getElementById('pcsaved'); if(sv) sv.innerHTML = pcSavedHTML(e);
+    } break;
     case 'ttime': d.logistics[+t.dataset.k].time = t.value; changed(); break;
     case 'tdesc': d.logistics[+t.dataset.k].desc = t.value; changed(); break;
     case 'tnote': d.logistics[+t.dataset.k].note = noteValue(t); changed(); break;

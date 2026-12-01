@@ -5,7 +5,7 @@ function bar(){
   const tab = (k, l, extra = '') => `<button type="button" class="tab" data-act="nav" data-to="${esc(k)}" ${S.screen === k ? 'aria-current="page"' : ''} ${k !== 'home' && !t ? 'disabled' : ''}>${l}${extra}</button>`;
   return `<header class="bar"><div class="wrap bar-in">
     <button type="button" class="wordmark" data-act="nav" data-to="home" aria-label="Milo &amp; Miles, home">${I('plane')}Milo &amp; Miles</button>
-    <nav class="tabs" aria-label="Sections">${tab('home','Home')}${tab('overview','Overview')}${tab('itinerary','Itinerary', during ? ' <span class="today">Today</span>' : '')}${tab('budget','Budget')}</nav>
+    <nav class="tabs" aria-label="Sections">${tab('home','Home')}${tab('overview','Overview')}${tab('itinerary','Itinerary', during ? ' <span class="today">Today</span>' : '')}${tab('budget','Budget')}${t && t.kind === 'full' ? tab('postcards','Postcards') : ''}</nav>
     <div class="bar-right">
       <button type="button" class="syncbtn" data-act="syncbtn" data-s="${sy.s}" aria-label="${esc(sy.long)}">${I(sy.ic)}<span class="synctext">${esc(sy.long)}</span><span class="syncshort">${esc(sy.short)}</span></button>
       <button type="button" class="syncbtn setbtn" data-act="nav" data-to="settings" aria-label="Settings" ${S.screen === 'settings' ? 'aria-current="page"' : ''}>${I('gear')}<span class="synctext">Settings</span></button>
@@ -442,6 +442,55 @@ function scrBudget(){
     </div>
     <section class="box" aria-labelledby="h-led"><div class="sechead"><h2 id="h-led">${I('receipt')}All expenses</h2><span class="sub">Oldest first</span></div>
       ${t.expenses.length ? `<div class="tablewrap"><table class="ledger"><thead><tr><th scope="col">Date</th><th scope="col">Item</th><th scope="col">Breakdown</th><th scope="col" class="r">Amount</th><th scope="col" class="r">In ${esc(t.baseCurrency)}</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="empty">No expenses yet. Add the flights first, they are usually the biggest cost.</p>`}</section></div>`;
+}
+
+/* ===== Postcards ===== */
+// Which date the Postcards screen opens on: today if it's a trip day, else the first unwritten day of a trip that is
+// past or ongoing, else the first day.
+function pcPick(t){
+  const ds = pcDayDates(t); if(!ds.length) return '';
+  const td = isoLocal(today());
+  if(ds.includes(td)) return td;
+  if(ds[0] <= td){ const f = ds.find(d => !pcHasContent(pcEntry(t, d))); if(f) return f; }
+  return ds[0];
+}
+function pcSavedHTML(e){
+  let tm = ''; if(e && e.at){ const d = new Date(e.at); if(!isNaN(d)) tm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  return tm ? `${I('check','sm')}Saved · last edited ${esc(tm)}` : '';
+}
+function scrPostcards(){
+  const t = T();
+  if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(true)}${noDaysHTML(t)}</div>`;
+  const ds = pcDayDates(t), others = pcOtherDates(t), all = [...ds, ...others];
+  if(!all.includes(S.pcDate)) S.pcDate = pcPick(t) || others[0] || '';
+  const date = S.pcDate, e = pcEntry(t, date), td = isoLocal(today());
+  const dayIdx = ds.indexOf(date), first = t.days.find(d => d.date === date);
+  const city = first ? first.city : '';
+  const tab = (dt, top) => { const w = pcHasContent(pcEntry(t, dt)), dd = t.days.find(d => d.date === dt); return `<button type="button" class="daytab ${w ? '' : 'pc-unwritten'}" data-act="pcday" data-date="${esc(dt)}" aria-current="${dt === date}"><b>${dt === td ? 'Today' : esc(top)}${w ? '<span class="pc-dot"></span>' : ''}</b><span>${dShort(dt)}${dd && dd.city ? ', ' + esc(dd.city) : ''}</span></button>`; };
+  const tabs = ds.map((dt, j) => tab(dt, 'Day ' + (j + 1))).join('') + others.map(dt => tab(dt, 'Other day')).join('');
+  const picks = (act, list, on, label, hint) => `<div class="pc-row"><span>${esc(label)}${hint ? ' · ' + esc(hint) : ''}</span><div class="pc-picks" role="group" aria-label="${esc(label)}">${list.map(([k, l]) => `<button type="button" class="pc-pick" data-act="${esc(act)}" data-k="${esc(k)}" aria-pressed="${on.includes(k)}">${I(({ pcsky:'w-', pctemp:'t-', pcmood:'m-' })[act] + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
+  const sum = pcSummary(t, date);
+  const stops = sum.stops.length ? `<ul class="pc-stops">${sum.stops.map(x => `<li class="k-${esc(x.kind)}"><span>${esc(x.time)}</span><span class="pc-d"></span><span>${esc(x.name)}</span></li>`).join('')}</ul>` : `<p class="empty">Nothing in the Itinerary for this day.</p>`;
+  const spend = sum.total > 0 || sum.top.length || sum.missing
+    ? `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`
+    : `<p class="empty">Nothing in Budget for this day.</p>`;
+  const cnt = pcCount(t); const ee = e || { html:'', sky:[], temp:'', mood:'', hi:'' };
+  return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(false, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
+    <div class="pc-grid">
+      <div class="pc-main">
+        <div class="dayhead"><div><h2 style="font-size:var(--text-display)">${esc(city) || 'Where to?'}</h2><p>${dayIdx > -1 ? `Day ${dayIdx + 1}, ` : 'Other day, '}${dLong(date)}</p><p class="sub">Postcards: ${esc(cnt.written)} of ${esc(cnt.total)} days written</p></div>
+          <div class="chips"><p class="pc-saved" id="pcsaved" role="status">${pcSavedHTML(e)}</p><button type="button" class="btn btn--quiet" data-act="print">Print postcards</button></div></div>
+        <section class="box" aria-labelledby="h-pcq"><div class="sechead"><h3 id="h-pcq">${I('postcard')}How was today?</h3></div>
+          <div class="pc-groups">${picks('pcsky', PC_SKY, ee.sky, 'Sky', 'pick up to 2')}${picks('pctemp', PC_TEMP, [ee.temp], 'Temperature')}${picks('pcmood', PC_MOOD, [ee.mood], 'Mood')}</div>
+          <div class="field"><label for="pchi">Highlight of the day · the front of the postcard</label><input id="pchi" class="input" data-in="pchi" maxlength="${esc(PC_HI_MAX)}" value="${esc(ee.hi)}" placeholder="One line you want to remember"></div></section>
+        <section class="box" aria-labelledby="h-pct"><div class="sechead"><h3 id="h-pct">Your postcard</h3></div>${noteEditor('pctext', 'data-in="pctext"', ee.html, 'The back, in your words', 'What happened today?')}</section>
+      </div>
+      <aside class="pc-aside" aria-label="The day at a glance">
+        <section class="box" aria-labelledby="h-pcw"><div class="sechead"><h3 id="h-pcw">${I('pin')}Where you went</h3></div>${stops}</section>
+        <section class="box" aria-labelledby="h-pcs"><div class="sechead"><h3 id="h-pcs">${I('receipt')}What you spent</h3></div>${spend}</section>
+      </aside>
+    </div>
+    ${''/* print view (T5) goes here */}</div>`;
 }
 
 /* ===== Settings ===== */
