@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-sclNncOinyjLjJAoLSnsBcWOmfI01xAD4Caco4w5nOc=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yI4azw1S2RxzBlCscmyrBkgFzBeZ4oElrUtMn/5pTfk=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -1166,6 +1166,8 @@ function cleanNoteHTML(html){
 }
 // Notes keep their line breaks. A rich note (made with the editor's buttons) shows through cleanNoteHTML. Older plain
 // notes show as before: lines starting with "-", "*" or "•" become bullets. Everything is escaped, so a note can't carry HTML.
+// Anything a person types into, the rich note editor included: the page is never redrawn under it.
+const TYPING_SEL = 'input, textarea, select, [contenteditable="true"]';
 const RICH_NOTE = /<\/?(p|br|b|strong|i|em|u|ul|ol|li|div)\b/i;
 function noteHTML(text){
   text = String(text || '');
@@ -2228,7 +2230,7 @@ async function syncNow(){
   }finally{
     syncing = false; saveSync(); saveNow();
     // Only redraw when something arrived from another device, and never under someone's typing.
-    const typing = document.activeElement && document.activeElement.matches('input, textarea, select');
+    const typing = document.activeElement && document.activeElement.matches(TYPING_SEL);
     const arrived = before !== JSON.stringify([library.trips, sharedOf(library)]);
     const bannerChanged = !!document.querySelector('.banner') !== !!syncBanner();
     if((arrived || bannerChanged) && !typing && !S.dialog && !drag) render();
@@ -2774,6 +2776,8 @@ function scrPostcards(){
   if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(true)}${noDaysHTML(t)}</div>`;
   const ds = pcDayDates(t), others = pcOtherDates(t), all = [...ds, ...others];
   if(!all.includes(S.pcDate)) S.pcDate = pcPick(t) || others[0] || '';
+  // Postcards are kept by date, so days without one can't hold a postcard yet.
+  if(!all.length) return `<div class="screen">${syncBanner()}${pageHead()}<section class="box" aria-labelledby="h-pcnd"><div class="sechead"><h3 id="h-pcnd">${I('postcard')}Postcards need dates</h3></div><p>Each postcard belongs to a date. Give your days a date in the Itinerary (Edit day), then come back to write.</p><div class="chips"><button type="button" class="btn btn--primary" data-act="nav" data-to="itinerary">Open the Itinerary</button></div></section></div>`;
   const date = S.pcDate, e = pcEntry(t, date), td = isoLocal(today());
   const dayIdx = ds.indexOf(date), first = t.days.find(d => d.date === date);
   const city = first ? first.city : '';
@@ -3212,7 +3216,7 @@ async function autoLocate(){
     await sleep(350);
   }
   geoBusy = false; saveSoon();
-  if(hit){ changed(t); if(S.screen === 'itinerary' && !S.dialog && !document.activeElement.matches('input, textarea, select')) render(); }
+  if(hit){ changed(t); if(S.screen === 'itinerary' && !S.dialog && !document.activeElement.matches(TYPING_SEL)) render(); }
 }
 
 /* ===== render ===== */
@@ -3418,7 +3422,7 @@ document.addEventListener('click', e => {
     case 'pcday': if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.scrollDay = true; break;
     case 'pcopen': S.screen = 'postcards'; if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.dialog = null; window.scrollTo(0, 0); break;
     case 'pcsky': case 'pctemp': case 'pcmood': {
-      const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
+      if(!okDate(S.pcDate)) return; const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
       if(a === 'pcsky'){ if(!PC_SKY.some(x => x[0] === k)) return; e.sky = e.sky.includes(k) ? e.sky.filter(x => x !== k) : [...e.sky, k].slice(-2); }
       else { const list = a === 'pctemp' ? PC_TEMP : PC_MOOD; if(!list.some(x => x[0] === k)) return; const f = a === 'pctemp' ? 'temp' : 'mood'; e[f] = e[f] === k ? '' : k; }
       pcTouch(t, e);
@@ -3587,7 +3591,7 @@ document.addEventListener('input', e => {
       const e = pcEnsure(trip, S.pcDate);
       if(t.dataset.in === 'pchi') e.hi = t.value.slice(0, PC_HI_MAX); else e.html = noteValue(t);
       pcTouch(trip, e);
-      const sv = document.getElementById('pcsaved'); if(sv) sv.innerHTML = pcSavedHTML(e);
+      const sv = document.getElementById('pcsaved'), h = pcSavedHTML(e); if(sv && sv.dataset.h !== h){ sv.dataset.h = h; sv.innerHTML = h; } // only when the minute changes, so screen readers don't repeat it
     } break;
     case 'ttime': d.logistics[+t.dataset.k].time = t.value; changed(); break;
     case 'tdesc': d.logistics[+t.dataset.k].desc = t.value; changed(); break;
@@ -3763,7 +3767,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { if(sync.token) syncNow(); });
 window.addEventListener('offline', () => { if(sync.token){ S.syncState = 'offline'; paintSync(); } });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { Object.values(MAPS).forEach(M => { if(M && M.el.isConnected) M.resize(); }); }, 150); });
-setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches('input, textarea, select')) paintSync(); }, 60000);
+setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches(TYPING_SEL)) paintSync(); }, 60000);
 // While the app is open, check every two minutes for changes made on your other devices.
 setInterval(() => { if(sync.token && !S.gate && document.visibilityState === 'visible' && navigator.onLine && !syncing) syncNow(); }, SYNC_CHECK);
 if('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});

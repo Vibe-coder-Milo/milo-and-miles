@@ -265,7 +265,7 @@ async function autoLocate(){
     await sleep(350);
   }
   geoBusy = false; saveSoon();
-  if(hit){ changed(t); if(S.screen === 'itinerary' && !S.dialog && !document.activeElement.matches('input, textarea, select')) render(); }
+  if(hit){ changed(t); if(S.screen === 'itinerary' && !S.dialog && !document.activeElement.matches(TYPING_SEL)) render(); }
 }
 
 /* ===== render ===== */
@@ -471,7 +471,7 @@ document.addEventListener('click', e => {
     case 'pcday': if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.scrollDay = true; break;
     case 'pcopen': S.screen = 'postcards'; if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.dialog = null; window.scrollTo(0, 0); break;
     case 'pcsky': case 'pctemp': case 'pcmood': {
-      const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
+      if(!okDate(S.pcDate)) return; const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
       if(a === 'pcsky'){ if(!PC_SKY.some(x => x[0] === k)) return; e.sky = e.sky.includes(k) ? e.sky.filter(x => x !== k) : [...e.sky, k].slice(-2); }
       else { const list = a === 'pctemp' ? PC_TEMP : PC_MOOD; if(!list.some(x => x[0] === k)) return; const f = a === 'pctemp' ? 'temp' : 'mood'; e[f] = e[f] === k ? '' : k; }
       pcTouch(t, e);
@@ -640,7 +640,7 @@ document.addEventListener('input', e => {
       const e = pcEnsure(trip, S.pcDate);
       if(t.dataset.in === 'pchi') e.hi = t.value.slice(0, PC_HI_MAX); else e.html = noteValue(t);
       pcTouch(trip, e);
-      const sv = document.getElementById('pcsaved'); if(sv) sv.innerHTML = pcSavedHTML(e);
+      const sv = document.getElementById('pcsaved'), h = pcSavedHTML(e); if(sv && sv.dataset.h !== h){ sv.dataset.h = h; sv.innerHTML = h; } // only when the minute changes, so screen readers don't repeat it
     } break;
     case 'ttime': d.logistics[+t.dataset.k].time = t.value; changed(); break;
     case 'tdesc': d.logistics[+t.dataset.k].desc = t.value; changed(); break;
@@ -816,7 +816,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { if(sync.token) syncNow(); });
 window.addEventListener('offline', () => { if(sync.token){ S.syncState = 'offline'; paintSync(); } });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { Object.values(MAPS).forEach(M => { if(M && M.el.isConnected) M.resize(); }); }, 150); });
-setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches('input, textarea, select')) paintSync(); }, 60000);
+setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches(TYPING_SEL)) paintSync(); }, 60000);
 // While the app is open, check every two minutes for changes made on your other devices.
 setInterval(() => { if(sync.token && !S.gate && document.visibilityState === 'visible' && navigator.onLine && !syncing) syncNow(); }, SYNC_CHECK);
 if('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});

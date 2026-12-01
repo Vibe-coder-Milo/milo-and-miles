@@ -94,6 +94,8 @@ function cleanNoteHTML(html){
 }
 // Notes keep their line breaks. A rich note (made with the editor's buttons) shows through cleanNoteHTML. Older plain
 // notes show as before: lines starting with "-", "*" or "•" become bullets. Everything is escaped, so a note can't carry HTML.
+// Anything a person types into, the rich note editor included: the page is never redrawn under it.
+const TYPING_SEL = 'input, textarea, select, [contenteditable="true"]';
 const RICH_NOTE = /<\/?(p|br|b|strong|i|em|u|ul|ol|li|div)\b/i;
 function noteHTML(text){
   text = String(text || '');
@@ -1156,7 +1158,7 @@ async function syncNow(){
   }finally{
     syncing = false; saveSync(); saveNow();
     // Only redraw when something arrived from another device, and never under someone's typing.
-    const typing = document.activeElement && document.activeElement.matches('input, textarea, select');
+    const typing = document.activeElement && document.activeElement.matches(TYPING_SEL);
     const arrived = before !== JSON.stringify([library.trips, sharedOf(library)]);
     const bannerChanged = !!document.querySelector('.banner') !== !!syncBanner();
     if((arrived || bannerChanged) && !typing && !S.dialog && !drag) render();

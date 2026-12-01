@@ -495,6 +495,8 @@ function scrPostcards(){
   if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(true)}${noDaysHTML(t)}</div>`;
   const ds = pcDayDates(t), others = pcOtherDates(t), all = [...ds, ...others];
   if(!all.includes(S.pcDate)) S.pcDate = pcPick(t) || others[0] || '';
+  // Postcards are kept by date, so days without one can't hold a postcard yet.
+  if(!all.length) return `<div class="screen">${syncBanner()}${pageHead()}<section class="box" aria-labelledby="h-pcnd"><div class="sechead"><h3 id="h-pcnd">${I('postcard')}Postcards need dates</h3></div><p>Each postcard belongs to a date. Give your days a date in the Itinerary (Edit day), then come back to write.</p><div class="chips"><button type="button" class="btn btn--primary" data-act="nav" data-to="itinerary">Open the Itinerary</button></div></section></div>`;
   const date = S.pcDate, e = pcEntry(t, date), td = isoLocal(today());
   const dayIdx = ds.indexOf(date), first = t.days.find(d => d.date === date);
   const city = first ? first.city : '';
