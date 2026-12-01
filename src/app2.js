@@ -77,6 +77,38 @@ function spendSummary(t){
     </section>`;
 }
 function barRows(t, tt, cats){ return cats.map(c => `<dt><span class="cat-ic c-${CATKEY[c.k]}">${I(c.ic,'sm')}</span>${esc(c.k)}</dt><dd><span class="track"><span class="fill c-${CATKEY[c.k]}" style="width:${(tt.by[c.k] / tt.all * 100).toFixed(1)}%"></span></span></dd><dd class="v">${fmt(t.baseCurrency, tt.by[c.k])}</dd>`).join(''); }
+// Overview card: how many postcards are written, the latest one, and the next one to write.
+function pcCard(t){
+  const dates = pcDayDates(t); if(!dates.length) return '';
+  const { written, total } = pcCount(t);
+  const now = isoLocal(today());
+  const plainText = html => { const doc = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (doc.body.textContent || '').replace(/\s+/g, ' ').trim(); };
+  const dots = dates.map(d => {
+    const cls = [pcHasContent(pcEntry(t, d)) && 'on', d === now && 'now'].filter(Boolean).join(' ');
+    return `<span${cls ? ` class="${esc(cls)}"` : ''}></span>`;
+  }).join('');
+  const latest = [...dates].reverse().find(d => pcHasContent(pcEntry(t, d)));
+  let latestHTML = '<p class="sub">No postcards yet.</p>';
+  if(latest){
+    const e = pcEntry(t, latest); const n = dates.indexOf(latest) + 1;
+    const day = t.days.find(d => d.date === latest); const city = day && String(day.city || '').trim();
+    const text = plainText(e.html); const hi = String(e.hi || '').trim() || (text.length > 120 ? text.slice(0, 120) + '…' : text);
+    const icons = [...(e.sky || []).map(k => I('w-' + esc(k), 'sm')), e.temp ? I('t-' + esc(e.temp), 'sm') : '', e.mood ? I('m-' + esc(e.mood), 'sm') : ''].filter(Boolean).join('');
+    latestHTML = `<button type="button" class="pc-latest" data-act="pcopen" data-date="${esc(latest)}" aria-label="Open postcard for Day ${esc(n)}">
+        <div><p class="sub">Latest · Day ${esc(n)}${city ? ', ' + esc(city) : ''}</p><p class="pc-hi">${esc(hi)}</p></div>
+        ${icons ? `<span class="pc-stamp" aria-hidden="true">${icons}</span>` : ''}
+      </button>`;
+  }
+  const unwritten = dates.find(d => !pcHasContent(pcEntry(t, d)));
+  const target = dates.includes(now) ? now : (unwritten || dates[0]);
+  const label = target === now ? "Write today's postcard" : (pcHasContent(pcEntry(t, target)) ? 'Open a postcard' : 'Write a postcard');
+  return `<section class="box pc-card" aria-labelledby="h-pc">
+      <div class="sechead"><h2 id="h-pc">${I('postcard')}Postcards</h2><p class="sub">${esc(written)} of ${esc(total)} days</p></div>
+      <div class="pc-dots" aria-hidden="true">${dots}</div>
+      ${latestHTML}
+      <div class="pc-card-acts"><button type="button" class="btn btn--primary" data-act="pcopen" data-date="${esc(target)}">${I('pen','sm')}${label}</button>${latest ? `<button type="button" class="link" data-act="nav" data-to="postcards">See all postcards</button>` : ''}</div>
+    </section>`;
+}
 function scrOverview(){
   const t = T(); const ti = tripDayIndex(t);
   if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead()}${t.expenses.length ? spendSummary(t) : ''}${noDaysHTML(t)}</div>`;
@@ -102,7 +134,7 @@ function scrOverview(){
     </li>`;
   }).join('');
   return `<div class="screen">${syncBanner()}${pageHead()}
-    ${spendSummary(t)}
+    <div class="ov-top">${spendSummary(t)}${pcCard(t)}</div>
     ${tripMapPanel('ov')}
     <section aria-labelledby="h-days"><div class="sechead"><h2 id="h-days">Day by day</h2><button type="button" class="btn btn--quiet" data-act="print">${I('print','sm')}Save as PDF</button></div>
       <div class="ovkey"><ul class="legend" aria-label="Key">${[['attraction','pin','Sight'],['food','bowl','Food'],['activity','flag','Activity'],['air','plane','Flight'],['hotel','bed','Hotel']].map(([c, ic, l]) => `<li><span class="keydot c-${c}"></span><span class="cat-ic c-${c}">${I(ic,'sm')}</span>${l}</li>`).join('')}</ul>
@@ -490,7 +522,25 @@ function scrPostcards(){
         <section class="box" aria-labelledby="h-pcs"><div class="sechead"><h3 id="h-pcs">${I('receipt')}What you spent</h3></div>${spend}</section>
       </aside>
     </div>
-    ${''/* print view (T5) goes here */}</div>`;
+    ${pcPrintHTML(t)}</div>`;
+}
+// The keepsake: one printed page per written day (trip days in order, then other days). Hidden on screen.
+function pcPrintHTML(t){
+  const ds = pcDayDates(t), others = pcOtherDates(t);
+  const lab = (list, k) => { const f = list.find(x => x[0] === k); return f ? f[1] : ''; };
+  const rows = [...ds.map((d, j) => [d, `Day ${j + 1} of ${ds.length}`]), ...others.map(d => [d, 'Other day'])].filter(r => pcHasContent(pcEntry(t, r[0])));
+  const pages = rows.map(([date, tag], i) => {
+    const e = pcEntry(t, date), sum = pcSummary(t, date), d = t.days.find(x => x.date === date);
+    const stamp = [(e.sky || []).map(k => lab(PC_SKY, k)).filter(Boolean).join(', '), lab(PC_TEMP, e.temp), lab(PC_MOOD, e.mood) ? lab(PC_MOOD, e.mood) + ' day' : ''].filter(Boolean).join(' · ');
+    const stops = sum.stops.length ? `<div class="pc-col"><span class="pc-k">Where we went</span>${sum.stops.map(x => `<div class="pc-li"><span>${esc(x.name)}</span><span>${esc(x.kind === 'hotel' ? 'Night' : x.time)}</span></div>`).join('')}</div>` : '';
+    const spend = sum.total > 0 || sum.top.length || sum.missing ? `<div class="pc-col"><span class="pc-k">What we spent · ${fmt(t.baseCurrency, sum.total)}</span>${sum.top.map(x => `<div class="pc-li"><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></div>`).join('')}${sum.more && sum.more.count ? `<div class="pc-li pc-more"><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></div>` : ''}${sum.missing ? `<p class="pc-note">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until an exchange rate is added.</p>` : ''}</div>` : '';
+    return `<article class="pc-page"><header class="pc-head"><span class="pc-k">${esc(tripLabel(t))} · Postcards</span><span class="pc-k">${esc(tag)}</span></header>
+      <div class="pc-title"><h1>${esc(d && d.city ? d.city : dLong(date))}</h1>${d && d.city ? `<p>${dLong(date)}</p>` : ''}</div>
+      ${stamp ? `<p class="pc-weather">${esc(stamp)}</p>` : ''}${e.hi ? `<blockquote>${esc(e.hi)}</blockquote>` : ''}${e.html ? `<div class="pc-text">${noteHTML(e.html)}</div>` : ''}
+      ${stops || spend ? `<div class="pc-cols">${stops}${spend}</div>` : ''}
+      <footer class="pc-foot"><span class="pc-k">Milo &amp; Miles</span><span class="pc-k">${esc(i + 1)}</span></footer></article>`;
+  }).join('');
+  return `<div class="pc-print">${pages || `<article class="pc-page"><p class="pc-text">No postcards written yet.</p></article>`}</div>`;
 }
 
 /* ===== Settings ===== */

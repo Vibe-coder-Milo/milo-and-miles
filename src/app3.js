@@ -469,6 +469,7 @@ document.addEventListener('click', e => {
     case 'sz': dev.scale = Math.max(.8, Math.min(1.5, +(dev.scale + .1 * el.dataset.d).toFixed(1))); saveDev(); break;
     case 'print': window.print(); return;
     case 'pcday': if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.scrollDay = true; break;
+    case 'pcopen': S.screen = 'postcards'; if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.dialog = null; window.scrollTo(0, 0); break;
     case 'pcsky': case 'pctemp': case 'pcmood': {
       const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
       if(a === 'pcsky'){ if(!PC_SKY.some(x => x[0] === k)) return; e.sky = e.sky.includes(k) ? e.sky.filter(x => x !== k) : [...e.sky, k].slice(-2); }
