@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-aM1DR1PSnRbPnEENMr9687LAzRK+IwgZScMYe6poJpQ=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-49kcqhPE4G+IZUp9kls7wd1XIJSZ3PnJP83K5y1wfFo=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -913,6 +913,65 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 .rte-box:empty::before, .rte-box:has(> br:only-child)::before { content: attr(data-placeholder); color: var(--color-muted); pointer-events: none; }
 .rte-box p { margin: 0; } .rte-box p + p, .rte-box ul + p, .rte-box p + ul, .rte-box ol + p, .rte-box p + ol { margin-top: var(--space-2xs); }
 .notes ol, .rte-box ul, .rte-box ol { margin: 0; padding-left: 1.4em; } .notes li::marker { color: var(--color-muted); }
+
+/* ===== Postcards ===== */
+.pc-print { display: none; }
+.pc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); align-items: start; min-width: 0; }
+@media (min-width: 64rem) { .pc-grid { grid-template-columns: minmax(0, 1fr) 22rem; } }
+.pc-main, .pc-aside { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }
+.pc-saved { display: inline-flex; align-items: center; gap: var(--space-2xs); margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.pc-saved .ic { width: 16px; height: 16px; color: var(--color-accent); }
+.pc-groups { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.pc-row { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.pc-row > :first-child { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.pc-picks { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.pc-pick { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--color-edge); border-radius: var(--radius-pill); background: var(--color-card); color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1; cursor: pointer; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.pc-pick .ic { width: 18px; height: 18px; }
+.pc-pick:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .pc-pick:hover:not([aria-pressed="true"]) { border-color: var(--color-ink-2); } }
+.pc-pick[aria-pressed="true"] { background: var(--color-now); border-color: var(--color-now); color: var(--color-now-ink); font-weight: 600; }
+
+/* day tabs: a dot on written days, a dashed, faded tab on days not yet written */
+.daytab .pc-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-now); }
+.daytab.pc-unwritten { opacity: 0.6; border: 1px dashed var(--color-edge); background: transparent; }
+@media not all and (prefers-color-scheme: dark) {
+:root:not([data-theme="dark"]) .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
+}
+:root[data-theme="light"] .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
+
+/* where you went: time | dot | place, a rule above each row */
+.pc-stops { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.pc-stops > li { display: grid; grid-template-columns: 3.5rem 10px minmax(0, 1fr); align-items: center; gap: var(--space-xs); padding-block: var(--space-xs); border-top: 1px solid var(--color-rule); min-width: 0; }
+.pc-stops > li:first-child { border-top: 0; }
+.pc-stops > li > :first-child { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.pc-stops .pc-d { width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent); }
+.pc-stops .k-hotel .pc-d, .pc-stops .pc-d.k-hotel { border-radius: 2px; background: var(--color-mark-2); }
+.pc-stops > li > :last-child { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+
+/* what you spent */
+.pc-spend { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
+.pc-spend .pc-total { margin: 0; font-size: var(--text-2xl); font-weight: 600; line-height: 1.1; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.pc-spend ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.pc-spend li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xs); border-top: 1px solid var(--color-rule); min-width: 0; font-variant-numeric: tabular-nums; }
+.pc-spend li > :first-child { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink-2); }
+.pc-spend li > :last-child { flex-shrink: 0; color: var(--color-ink); }
+
+/* Overview: the spending card and the postcards card side by side on wide screens */
+.ov-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-items: stretch; min-width: 0; }
+@media (min-width: 64rem) { .ov-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ov-top > * { min-width: 0; }
+.pc-card { display: flex; flex-direction: column; gap: var(--space-md); }
+.pc-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.pc-dots > * { flex-shrink: 0; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--color-edge); background: transparent; }
+.pc-dots > .on { background: var(--color-now); border-color: var(--color-now); }
+.pc-dots > .now { outline: 2px solid var(--color-now); outline-offset: 2px; }
+.pc-latest { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); width: 100%; padding: var(--space-md); border: 1px solid var(--color-card-edge); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); text-align: left; cursor: pointer; min-width: 0; }
+.pc-latest:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .pc-latest:hover { border-color: var(--color-ink-2); } }
+.pc-latest .pc-hi { margin: 0; min-width: 0; font-family: var(--font-display); font-style: italic; font-size: var(--text-xl); line-height: 1.25; color: var(--color-ink); overflow-wrap: anywhere; }
+.pc-stamp { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-sm); border: 1.5px dashed var(--color-edge); border-radius: 4px; color: var(--color-accent); }
+.pc-stamp .ic { width: 18px; height: 18px; }
+.pc-card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
 </style>
 </head>
 <body>
@@ -946,6 +1005,25 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-w-sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-w-partly" viewBox="0 0 24 24"><path d="M8 2.5v1.5 M3 7.5h1.5 M4.5 4l1 1 M11.5 4l-1 1 M5 10.5a3.5 3.5 0 0 1 6.2-3.2 M7 20h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 20z"/></symbol>
+  <symbol id="i-w-cloudy" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 18z"/></symbol>
+  <symbol id="i-w-rain" viewBox="0 0 24 24"><path d="M7 15h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 15z M8 18l-1 3 M12 18l-1 3 M16 18l-1 3"/></symbol>
+  <symbol id="i-w-storm" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 14z M13 15l-3 4h4l-3 4"/></symbol>
+  <symbol id="i-w-snow" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 14z M8 18h.01 M12 18h.01 M16 18h.01 M10 21h.01 M14 21h.01"/></symbol>
+  <symbol id="i-w-haze" viewBox="0 0 24 24"><path d="M4 7h16 M3 11h18 M5 15h14 M8 19h8"/></symbol>
+  <symbol id="i-w-wind" viewBox="0 0 24 24"><path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5 M3 12h15a3 3 0 1 1-3 3 M3 16h7"/></symbol>
+  <symbol id="i-t-cold" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 15.5v1"/></symbol>
+  <symbol id="i-t-cool" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 13v3.5"/></symbol>
+  <symbol id="i-t-mild" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 10.5v6"/></symbol>
+  <symbol id="i-t-warm" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 8v8.5"/></symbol>
+  <symbol id="i-t-hot" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 5.5v11"/></symbol>
+  <symbol id="i-m-great" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M7.5 13.5h9a4.5 4.5 0 0 1-9 0z"/></symbol>
+  <symbol id="i-m-good" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M8.5 14.5a4 4 0 0 0 7 0"/></symbol>
+  <symbol id="i-m-okay" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M9 15h6"/></symbol>
+  <symbol id="i-m-tired" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M7.5 10.5h3 M13.5 10.5h3 M10.5 15.5h3"/></symbol>
+  <symbol id="i-m-rough" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M8.5 16.5a4 4 0 0 1 7 0"/></symbol>
+  <symbol id="i-postcard" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M13 5v14 M16 9h2 M16 12h2 M5.5 9h5 M5.5 12h4 M5.5 15h5"/></symbol>
 </svg>
 
 <div class="topguard" aria-hidden="true"></div>
@@ -1112,7 +1190,7 @@ function cleanUsage(u){
 }
 function defaultTrip(){
   const now = new Date().toISOString();
-  return { id:uid(), createdAt:now, updatedAt:now, tripName:'', kind:'full', currency:'SGD', baseCurrency:'SGD', rates:{}, budgetTarget:null, start:'', end:'', cities:[], days:[], expenses:[], geocodeCache:{} };
+  return { id:uid(), createdAt:now, updatedAt:now, tripName:'', kind:'full', currency:'SGD', baseCurrency:'SGD', rates:{}, budgetTarget:null, start:'', end:'', cities:[], days:[], expenses:[], geocodeCache:{}, postcards:{} };
 }
 function newDay(date = ''){ return { id:uid(), date, city:'', notes:'', logistics:[], places:[] }; }
 
@@ -1201,6 +1279,18 @@ function migrateState(t){
     if(e.unit != null && e.qty != null) e.amount = round2(Number(e.unit) * Number(e.qty));
     e.amount = Number(e.amount) || 0;
   });
+  // Postcards: one per date. A fresh object is built, so odd keys (like __proto__) and stray fields never get in.
+  const pcIn = t.postcards && typeof t.postcards === 'object' && !Array.isArray(t.postcards) ? t.postcards : {};
+  const pcOut = {};
+  Object.keys(pcIn).forEach(k => {
+    const x = pcIn[k]; if(!okDate(k) || !x || typeof x !== 'object' || Array.isArray(x)) return;
+    const e = { html: typeof x.html === 'string' ? cleanNoteHTML(x.html) : '',
+      sky: Array.isArray(x.sky) ? [...new Set(x.sky.filter(v => PC_SKY.some(([q]) => q === v)))].slice(0, 2) : [],
+      temp: PC_TEMP.some(([q]) => q === x.temp) ? x.temp : '', mood: PC_MOOD.some(([q]) => q === x.mood) ? x.mood : '',
+      hi: typeof x.hi === 'string' ? x.hi.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, PC_HI_MAX) : '', at: iso(x.at) };
+    if(pcHasContent(e)) pcOut[k] = e;
+  });
+  t.postcards = {}; Object.keys(pcOut).sort().slice(-PC_MAX).forEach(k => { t.postcards[k] = pcOut[k]; });
   return t;
 }
 function loadLibrary(){
@@ -1303,6 +1393,37 @@ function findTodayTrip(){ for(const t of Object.values(library.trips)){ if(t.kin
 
 /* ===== plan for a day ===== */
 const STEPIC = { activity:'flag', transport:'train' };
+const PC_SKY  = [['sun','Sunny'],['partly','Some cloud'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm'],['snow','Snow'],['haze','Haze'],['wind','Windy']];
+const PC_TEMP = [['cold','Cold'],['cool','Cool'],['mild','Mild'],['warm','Warm'],['hot','Hot']];
+const PC_MOOD = [['great','Great'],['good','Good'],['okay','Okay'],['tired','Tired'],['rough','Rough']];
+const PC_HI_MAX = 200, PC_MAX = 400; // max entries kept per trip
+/* ===== postcards: one per date, in t.postcards ===== */
+const pcEntry = (t, date) => t.postcards && Object.hasOwn(t.postcards, date) ? t.postcards[date] : null;
+// The entry for a date, made empty if there isn't one yet (only call this when the person actually changes something).
+function pcEnsure(t, date){
+  if(!t.postcards || typeof t.postcards !== 'object') t.postcards = {};
+  return pcEntry(t, date) || (t.postcards[date] = { html:'', sky:[], temp:'', mood:'', hi:'', at:'' });
+}
+const pcHasContent = e => !!e && (!!String(e.html || '').replace(/<[^>]*>|&nbsp;|\s/g, '') || (e.sky || []).length > 0 || !!e.temp || !!e.mood || !!String(e.hi || '').trim());
+const pcDayDates = t => [...new Set(t.days.map(d => d.date).filter(okDate))].sort();
+function pcCount(t){ const ds = pcDayDates(t); return { written: ds.filter(d => pcHasContent(pcEntry(t, d))).length, total: ds.length }; }
+// Written postcards on dates that aren't trip days (a day was removed or moved later).
+function pcOtherDates(t){ const days = new Set(pcDayDates(t)); return Object.keys(t.postcards || {}).filter(d => okDate(d) && !days.has(d) && pcHasContent(pcEntry(t, d))).sort(); }
+function pcTouch(t, e){ e.at = new Date().toISOString(); changed(t); }
+// One day for a postcard: the plan in order plus hotels, and that day's spending in the trip's base currency.
+function pcSummary(t, date){
+  const stops = [], hotels = new Set();
+  t.days.filter(d => d.date === date).forEach(d => {
+    planOf(d).forEach(x => stops.push(x.kind === 'step' ? { time:x.t, name:x.d, kind:'activity' } : x.kind === 'flight' ? { time:x.t, name:x.p.name, kind:'flight' } : { time:x.t, name:x.p.name, kind:x.p.category === 'food' ? 'food' : 'attraction' }));
+    d.places.forEach(p => { if(p.type === 'hotel') hotels.add(p.name); });
+  });
+  hotels.forEach(name => stops.push({ time:'', name, kind:'hotel' }));
+  const rows = []; let missing = 0;
+  t.expenses.filter(e => e.date === date).forEach(e => { const v = conv(t, e.currency, t.baseCurrency, expTotal(e)); if(Number.isFinite(v)) rows.push({ desc:e.desc || catOf(e.category).k, amount:v }); else missing++; });
+  rows.sort((p, q) => q.amount - p.amount);
+  const rest = rows.slice(3);
+  return { stops, total:rows.reduce((s, r) => s + r.amount, 0), top:rows.slice(0, 3), more:{ count:rest.length, amount:rest.reduce((s, r) => s + r.amount, 0) }, missing };
+}
 function flightTime(p){ const a = p.arriveTime, d = p.departTime; return a && d && a < d ? a : (d || a || ''); }
 function planOf(d){
   const places = d.places.map((p, pi) => ({ kind:'place', p, pi, t:p.time || '' })).filter(x => x.p.type === 'activity');

@@ -156,7 +156,7 @@ function cleanUsage(u){
 }
 function defaultTrip(){
   const now = new Date().toISOString();
-  return { id:uid(), createdAt:now, updatedAt:now, tripName:'', kind:'full', currency:'SGD', baseCurrency:'SGD', rates:{}, budgetTarget:null, start:'', end:'', cities:[], days:[], expenses:[], geocodeCache:{} };
+  return { id:uid(), createdAt:now, updatedAt:now, tripName:'', kind:'full', currency:'SGD', baseCurrency:'SGD', rates:{}, budgetTarget:null, start:'', end:'', cities:[], days:[], expenses:[], geocodeCache:{}, postcards:{} };
 }
 function newDay(date = ''){ return { id:uid(), date, city:'', notes:'', logistics:[], places:[] }; }
 
@@ -245,6 +245,18 @@ function migrateState(t){
     if(e.unit != null && e.qty != null) e.amount = round2(Number(e.unit) * Number(e.qty));
     e.amount = Number(e.amount) || 0;
   });
+  // Postcards: one per date. A fresh object is built, so odd keys (like __proto__) and stray fields never get in.
+  const pcIn = t.postcards && typeof t.postcards === 'object' && !Array.isArray(t.postcards) ? t.postcards : {};
+  const pcOut = {};
+  Object.keys(pcIn).forEach(k => {
+    const x = pcIn[k]; if(!okDate(k) || !x || typeof x !== 'object' || Array.isArray(x)) return;
+    const e = { html: typeof x.html === 'string' ? cleanNoteHTML(x.html) : '',
+      sky: Array.isArray(x.sky) ? [...new Set(x.sky.filter(v => PC_SKY.some(([q]) => q === v)))].slice(0, 2) : [],
+      temp: PC_TEMP.some(([q]) => q === x.temp) ? x.temp : '', mood: PC_MOOD.some(([q]) => q === x.mood) ? x.mood : '',
+      hi: typeof x.hi === 'string' ? x.hi.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, PC_HI_MAX) : '', at: iso(x.at) };
+    if(pcHasContent(e)) pcOut[k] = e;
+  });
+  t.postcards = {}; Object.keys(pcOut).sort().slice(-PC_MAX).forEach(k => { t.postcards[k] = pcOut[k]; });
   return t;
 }
 function loadLibrary(){
@@ -347,6 +359,37 @@ function findTodayTrip(){ for(const t of Object.values(library.trips)){ if(t.kin
 
 /* ===== plan for a day ===== */
 const STEPIC = { activity:'flag', transport:'train' };
+const PC_SKY  = [['sun','Sunny'],['partly','Some cloud'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm'],['snow','Snow'],['haze','Haze'],['wind','Windy']];
+const PC_TEMP = [['cold','Cold'],['cool','Cool'],['mild','Mild'],['warm','Warm'],['hot','Hot']];
+const PC_MOOD = [['great','Great'],['good','Good'],['okay','Okay'],['tired','Tired'],['rough','Rough']];
+const PC_HI_MAX = 200, PC_MAX = 400; // max entries kept per trip
+/* ===== postcards: one per date, in t.postcards ===== */
+const pcEntry = (t, date) => t.postcards && Object.hasOwn(t.postcards, date) ? t.postcards[date] : null;
+// The entry for a date, made empty if there isn't one yet (only call this when the person actually changes something).
+function pcEnsure(t, date){
+  if(!t.postcards || typeof t.postcards !== 'object') t.postcards = {};
+  return pcEntry(t, date) || (t.postcards[date] = { html:'', sky:[], temp:'', mood:'', hi:'', at:'' });
+}
+const pcHasContent = e => !!e && (!!String(e.html || '').replace(/<[^>]*>|&nbsp;|\s/g, '') || (e.sky || []).length > 0 || !!e.temp || !!e.mood || !!String(e.hi || '').trim());
+const pcDayDates = t => [...new Set(t.days.map(d => d.date).filter(okDate))].sort();
+function pcCount(t){ const ds = pcDayDates(t); return { written: ds.filter(d => pcHasContent(pcEntry(t, d))).length, total: ds.length }; }
+// Written postcards on dates that aren't trip days (a day was removed or moved later).
+function pcOtherDates(t){ const days = new Set(pcDayDates(t)); return Object.keys(t.postcards || {}).filter(d => okDate(d) && !days.has(d) && pcHasContent(pcEntry(t, d))).sort(); }
+function pcTouch(t, e){ e.at = new Date().toISOString(); changed(t); }
+// One day for a postcard: the plan in order plus hotels, and that day's spending in the trip's base currency.
+function pcSummary(t, date){
+  const stops = [], hotels = new Set();
+  t.days.filter(d => d.date === date).forEach(d => {
+    planOf(d).forEach(x => stops.push(x.kind === 'step' ? { time:x.t, name:x.d, kind:'activity' } : x.kind === 'flight' ? { time:x.t, name:x.p.name, kind:'flight' } : { time:x.t, name:x.p.name, kind:x.p.category === 'food' ? 'food' : 'attraction' }));
+    d.places.forEach(p => { if(p.type === 'hotel') hotels.add(p.name); });
+  });
+  hotels.forEach(name => stops.push({ time:'', name, kind:'hotel' }));
+  const rows = []; let missing = 0;
+  t.expenses.filter(e => e.date === date).forEach(e => { const v = conv(t, e.currency, t.baseCurrency, expTotal(e)); if(Number.isFinite(v)) rows.push({ desc:e.desc || catOf(e.category).k, amount:v }); else missing++; });
+  rows.sort((p, q) => q.amount - p.amount);
+  const rest = rows.slice(3);
+  return { stops, total:rows.reduce((s, r) => s + r.amount, 0), top:rows.slice(0, 3), more:{ count:rest.length, amount:rest.reduce((s, r) => s + r.amount, 0) }, missing };
+}
 function flightTime(p){ const a = p.arriveTime, d = p.departTime; return a && d && a < d ? a : (d || a || ''); }
 function planOf(d){
   const places = d.places.map((p, pi) => ({ kind:'place', p, pi, t:p.time || '' })).filter(x => x.p.type === 'activity');
