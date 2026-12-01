@@ -254,3 +254,99 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 .rte-box:empty::before, .rte-box:has(> br:only-child)::before { content: attr(data-placeholder); color: var(--color-muted); pointer-events: none; }
 .rte-box p { margin: 0; } .rte-box p + p, .rte-box ul + p, .rte-box p + ul, .rte-box ol + p, .rte-box p + ol { margin-top: var(--space-2xs); }
 .notes ol, .rte-box ul, .rte-box ol { margin: 0; padding-left: 1.4em; } .notes li::marker { color: var(--color-muted); }
+
+/* ===== Postcards ===== */
+.pc-print { display: none; }
+.pc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); align-items: start; min-width: 0; }
+@media (min-width: 64rem) { .pc-grid { grid-template-columns: minmax(0, 1fr) 22rem; } }
+.pc-main, .pc-aside { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }
+.pc-saved { display: inline-flex; align-items: center; gap: var(--space-2xs); margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.pc-saved .ic { width: 16px; height: 16px; color: var(--color-accent); }
+.pc-groups { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.pc-row { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.pc-row > :first-child { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.pc-picks { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.pc-pick { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--color-edge); border-radius: var(--radius-pill); background: var(--color-card); color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1; cursor: pointer; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.pc-pick .ic { width: 18px; height: 18px; }
+.pc-pick:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .pc-pick:hover:not([aria-pressed="true"]) { border-color: var(--color-ink-2); } }
+.pc-pick[aria-pressed="true"] { background: var(--color-now); border-color: var(--color-now); color: var(--color-now-ink); font-weight: 600; }
+
+/* day tabs: a dot on written days, a dashed, faded tab on days not yet written */
+.daytab .pc-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-now); }
+.daytab.pc-unwritten { opacity: 0.6; border: 1px dashed var(--color-edge); background: transparent; }
+/*@light*/
+:light .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
+/*@end*/
+
+/* where you went: time | dot | place, a rule above each row */
+.pc-stops { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.pc-stops > li { display: grid; grid-template-columns: 3.5rem 10px minmax(0, 1fr); align-items: center; gap: var(--space-xs); padding-block: var(--space-xs); border-top: 1px solid var(--color-rule); min-width: 0; }
+.pc-stops > li:first-child { border-top: 0; }
+.pc-stops > li > :first-child { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.pc-stops .pc-d { width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent); }
+.pc-stops .k-hotel .pc-d, .pc-stops .pc-d.k-hotel { border-radius: 2px; background: var(--color-mark-2); }
+.pc-stops > li > :last-child { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+
+/* what you spent */
+.pc-spend { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
+.pc-spend .pc-total { margin: 0; font-size: var(--text-2xl); font-weight: 600; line-height: 1.1; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.pc-spend ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.pc-spend li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xs); border-top: 1px solid var(--color-rule); min-width: 0; font-variant-numeric: tabular-nums; }
+.pc-spend li > :first-child { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink-2); }
+.pc-spend li > :last-child { flex-shrink: 0; color: var(--color-ink); }
+
+/* Overview: the spending card and the postcards card side by side on wide screens */
+.ov-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-items: stretch; min-width: 0; }
+@media (min-width: 64rem) { .ov-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ov-top > * { min-width: 0; }
+.pc-card { display: flex; flex-direction: column; gap: var(--space-md); }
+.pc-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.pc-dots > * { flex-shrink: 0; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--color-edge); background: transparent; }
+.pc-dots > .on { background: var(--color-now); border-color: var(--color-now); }
+.pc-dots > .now { outline: 2px solid var(--color-now); outline-offset: 2px; }
+.pc-latest { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); width: 100%; padding: var(--space-md); border: 1px solid var(--color-card-edge); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); text-align: left; cursor: pointer; min-width: 0; }
+.pc-latest:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .pc-latest:hover { border-color: var(--color-ink-2); } }
+.pc-latest .pc-hi { margin: 0; min-width: 0; font-family: var(--font-display); font-style: italic; font-size: var(--text-xl); line-height: 1.25; color: var(--color-ink); overflow-wrap: anywhere; }
+.pc-stamp { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-sm); border: 1.5px dashed var(--color-edge); border-radius: 4px; color: var(--color-accent); }
+.pc-stamp .ic { width: 18px; height: 18px; }
+.pc-card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.pc-groups + .field { margin-top: var(--space-md); }
+
+/* Phones: five tabs fit in one row (Postcards no longer hides off the edge); "Today" shrinks to a dot */
+@media (max-width: 40rem) {
+  .tabs { justify-content: space-between; gap: var(--space-xs); }
+  .tab { font-size: var(--text-sm); }
+  .tab .today { position: absolute; top: calc(50% - 14px); right: -9px; width: 8px; height: 8px; padding: 0; border-radius: 50%; font-size: 0; overflow: hidden; }
+}
+
+/* ===== Postcards: print ===== */
+@media print {
+  body:has(.pc-print) { background: #fff !important; color: #111 !important; }
+  body:has(.pc-print) .bar, body:has(.pc-print) .topguard, body:has(.pc-print) .banner, body:has(.pc-print) .toast,
+  body:has(.pc-print) #live, body:has(.pc-print) .overlay, body:has(.pc-print) .tabs, body:has(.pc-print) nav,
+  body:has(.pc-print) #main > .screen > :not(.pc-print) { display: none !important; }
+  body:has(.pc-print) #main, body:has(.pc-print) .wrap, body:has(.pc-print) #main > .screen { display: block !important; padding: 0 !important; margin: 0 !important; max-width: none !important; background: #fff !important; }
+  body:has(.pc-print) .pc-print { display: block; background: #fff; color: #111; }
+  .pc-print * { color: #111 !important; background: transparent !important; box-shadow: none !important; }
+  .pc-page { box-sizing: border-box; min-height: 255mm; padding: 14mm 16mm; display: flex; flex-direction: column; gap: 9mm; break-after: page; break-inside: avoid; font-family: var(--font-display), Georgia, serif; font-size: 11.5pt; }
+  .pc-page:last-child { break-after: auto; }
+  .pc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; padding-bottom: 8pt; border-bottom: 1pt solid #111; }
+  .pc-k { font-family: var(--font-body), system-ui, sans-serif; font-size: 8.5pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #555 !important; }
+  .pc-title h1 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 34pt; font-weight: 500; line-height: 1.05; }
+  .pc-title p { margin: 4pt 0 0; font-size: 13pt; color: #444 !important; }
+  .pc-weather { margin: 0; font-family: var(--font-body), system-ui, sans-serif; font-size: 10.5pt; color: #333 !important; }
+  .pc-page blockquote { margin: 0; padding: 2pt 0 2pt 12pt; border-left: 2pt solid #111; font-family: var(--font-display), Georgia, serif; font-size: 17pt; font-style: italic; line-height: 1.35; }
+  .pc-text { font-size: 11.5pt; line-height: 1.65; max-width: 62ch; }
+  .pc-text p, .pc-text ul, .pc-text ol { margin: 0 0 8pt; }
+  .pc-text ul, .pc-text ol { padding-left: 16pt; }
+  .pc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12mm; margin-top: auto; align-items: start; }
+  .pc-col { display: flex; flex-direction: column; }
+  .pc-col > .pc-k { margin-bottom: 4pt; }
+  .pc-li { display: flex; justify-content: space-between; gap: 8pt; padding: 3pt 0; border-top: .5pt solid #bbb; font-family: var(--font-body), system-ui, sans-serif; font-size: 10pt; font-variant-numeric: tabular-nums; }
+  .pc-li.pc-more, .pc-note { color: #555 !important; }
+  .pc-note { margin: 4pt 0 0; font-family: var(--font-body), system-ui, sans-serif; font-size: 9pt; }
+  .pc-foot { display: flex; justify-content: space-between; padding-top: 8pt; border-top: .5pt solid #bbb; }
+  .pc-cols:empty { display: none; }
+}

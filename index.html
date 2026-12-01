@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-aM1DR1PSnRbPnEENMr9687LAzRK+IwgZScMYe6poJpQ=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yI4azw1S2RxzBlCscmyrBkgFzBeZ4oElrUtMn/5pTfk=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -913,6 +913,103 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 .rte-box:empty::before, .rte-box:has(> br:only-child)::before { content: attr(data-placeholder); color: var(--color-muted); pointer-events: none; }
 .rte-box p { margin: 0; } .rte-box p + p, .rte-box ul + p, .rte-box p + ul, .rte-box ol + p, .rte-box p + ol { margin-top: var(--space-2xs); }
 .notes ol, .rte-box ul, .rte-box ol { margin: 0; padding-left: 1.4em; } .notes li::marker { color: var(--color-muted); }
+
+/* ===== Postcards ===== */
+.pc-print { display: none; }
+.pc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); align-items: start; min-width: 0; }
+@media (min-width: 64rem) { .pc-grid { grid-template-columns: minmax(0, 1fr) 22rem; } }
+.pc-main, .pc-aside { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; }
+.pc-saved { display: inline-flex; align-items: center; gap: var(--space-2xs); margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.pc-saved .ic { width: 16px; height: 16px; color: var(--color-accent); }
+.pc-groups { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.pc-row { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
+.pc-row > :first-child { margin: 0; font-size: var(--text-sm); color: var(--color-muted); }
+.pc-picks { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.pc-pick { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-sm); border: 1px solid var(--color-edge); border-radius: var(--radius-pill); background: var(--color-card); color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1; cursor: pointer; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.pc-pick .ic { width: 18px; height: 18px; }
+.pc-pick:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .pc-pick:hover:not([aria-pressed="true"]) { border-color: var(--color-ink-2); } }
+.pc-pick[aria-pressed="true"] { background: var(--color-now); border-color: var(--color-now); color: var(--color-now-ink); font-weight: 600; }
+
+/* day tabs: a dot on written days, a dashed, faded tab on days not yet written */
+.daytab .pc-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-now); }
+.daytab.pc-unwritten { opacity: 0.6; border: 1px dashed var(--color-edge); background: transparent; }
+@media not all and (prefers-color-scheme: dark) {
+:root:not([data-theme="dark"]) .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
+}
+:root[data-theme="light"] .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
+
+/* where you went: time | dot | place, a rule above each row */
+.pc-stops { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.pc-stops > li { display: grid; grid-template-columns: 3.5rem 10px minmax(0, 1fr); align-items: center; gap: var(--space-xs); padding-block: var(--space-xs); border-top: 1px solid var(--color-rule); min-width: 0; }
+.pc-stops > li:first-child { border-top: 0; }
+.pc-stops > li > :first-child { font-size: var(--text-sm); color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.pc-stops .pc-d { width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent); }
+.pc-stops .k-hotel .pc-d, .pc-stops .pc-d.k-hotel { border-radius: 2px; background: var(--color-mark-2); }
+.pc-stops > li > :last-child { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+
+/* what you spent */
+.pc-spend { display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; }
+.pc-spend .pc-total { margin: 0; font-size: var(--text-2xl); font-weight: 600; line-height: 1.1; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.pc-spend ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.pc-spend li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); padding-block: var(--space-xs); border-top: 1px solid var(--color-rule); min-width: 0; font-variant-numeric: tabular-nums; }
+.pc-spend li > :first-child { min-width: 0; overflow-wrap: anywhere; color: var(--color-ink-2); }
+.pc-spend li > :last-child { flex-shrink: 0; color: var(--color-ink); }
+
+/* Overview: the spending card and the postcards card side by side on wide screens */
+.ov-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); align-items: stretch; min-width: 0; }
+@media (min-width: 64rem) { .ov-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ov-top > * { min-width: 0; }
+.pc-card { display: flex; flex-direction: column; gap: var(--space-md); }
+.pc-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.pc-dots > * { flex-shrink: 0; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--color-edge); background: transparent; }
+.pc-dots > .on { background: var(--color-now); border-color: var(--color-now); }
+.pc-dots > .now { outline: 2px solid var(--color-now); outline-offset: 2px; }
+.pc-latest { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-md); width: 100%; padding: var(--space-md); border: 1px solid var(--color-card-edge); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); text-align: left; cursor: pointer; min-width: 0; }
+.pc-latest:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) { .pc-latest:hover { border-color: var(--color-ink-2); } }
+.pc-latest .pc-hi { margin: 0; min-width: 0; font-family: var(--font-display); font-style: italic; font-size: var(--text-xl); line-height: 1.25; color: var(--color-ink); overflow-wrap: anywhere; }
+.pc-stamp { display: flex; flex-direction: column; align-items: center; gap: var(--space-2xs); padding: var(--space-xs) var(--space-sm); border: 1.5px dashed var(--color-edge); border-radius: 4px; color: var(--color-accent); }
+.pc-stamp .ic { width: 18px; height: 18px; }
+.pc-card-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.pc-groups + .field { margin-top: var(--space-md); }
+
+/* Phones: five tabs fit in one row (Postcards no longer hides off the edge); "Today" shrinks to a dot */
+@media (max-width: 40rem) {
+  .tabs { justify-content: space-between; gap: var(--space-xs); }
+  .tab { font-size: var(--text-sm); }
+  .tab .today { position: absolute; top: calc(50% - 14px); right: -9px; width: 8px; height: 8px; padding: 0; border-radius: 50%; font-size: 0; overflow: hidden; }
+}
+
+/* ===== Postcards: print ===== */
+@media print {
+  body:has(.pc-print) { background: #fff !important; color: #111 !important; }
+  body:has(.pc-print) .bar, body:has(.pc-print) .topguard, body:has(.pc-print) .banner, body:has(.pc-print) .toast,
+  body:has(.pc-print) #live, body:has(.pc-print) .overlay, body:has(.pc-print) .tabs, body:has(.pc-print) nav,
+  body:has(.pc-print) #main > .screen > :not(.pc-print) { display: none !important; }
+  body:has(.pc-print) #main, body:has(.pc-print) .wrap, body:has(.pc-print) #main > .screen { display: block !important; padding: 0 !important; margin: 0 !important; max-width: none !important; background: #fff !important; }
+  body:has(.pc-print) .pc-print { display: block; background: #fff; color: #111; }
+  .pc-print * { color: #111 !important; background: transparent !important; box-shadow: none !important; }
+  .pc-page { box-sizing: border-box; min-height: 255mm; padding: 14mm 16mm; display: flex; flex-direction: column; gap: 9mm; break-after: page; break-inside: avoid; font-family: var(--font-display), Georgia, serif; font-size: 11.5pt; }
+  .pc-page:last-child { break-after: auto; }
+  .pc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; padding-bottom: 8pt; border-bottom: 1pt solid #111; }
+  .pc-k { font-family: var(--font-body), system-ui, sans-serif; font-size: 8.5pt; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #555 !important; }
+  .pc-title h1 { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 34pt; font-weight: 500; line-height: 1.05; }
+  .pc-title p { margin: 4pt 0 0; font-size: 13pt; color: #444 !important; }
+  .pc-weather { margin: 0; font-family: var(--font-body), system-ui, sans-serif; font-size: 10.5pt; color: #333 !important; }
+  .pc-page blockquote { margin: 0; padding: 2pt 0 2pt 12pt; border-left: 2pt solid #111; font-family: var(--font-display), Georgia, serif; font-size: 17pt; font-style: italic; line-height: 1.35; }
+  .pc-text { font-size: 11.5pt; line-height: 1.65; max-width: 62ch; }
+  .pc-text p, .pc-text ul, .pc-text ol { margin: 0 0 8pt; }
+  .pc-text ul, .pc-text ol { padding-left: 16pt; }
+  .pc-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12mm; margin-top: auto; align-items: start; }
+  .pc-col { display: flex; flex-direction: column; }
+  .pc-col > .pc-k { margin-bottom: 4pt; }
+  .pc-li { display: flex; justify-content: space-between; gap: 8pt; padding: 3pt 0; border-top: .5pt solid #bbb; font-family: var(--font-body), system-ui, sans-serif; font-size: 10pt; font-variant-numeric: tabular-nums; }
+  .pc-li.pc-more, .pc-note { color: #555 !important; }
+  .pc-note { margin: 4pt 0 0; font-family: var(--font-body), system-ui, sans-serif; font-size: 9pt; }
+  .pc-foot { display: flex; justify-content: space-between; padding-top: 8pt; border-top: .5pt solid #bbb; }
+  .pc-cols:empty { display: none; }
+}
 </style>
 </head>
 <body>
@@ -946,6 +1043,25 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-w-sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-w-partly" viewBox="0 0 24 24"><path d="M8 2.5v1.5 M3 7.5h1.5 M4.5 4l1 1 M11.5 4l-1 1 M5 10.5a3.5 3.5 0 0 1 6.2-3.2 M7 20h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 20z"/></symbol>
+  <symbol id="i-w-cloudy" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 18z"/></symbol>
+  <symbol id="i-w-rain" viewBox="0 0 24 24"><path d="M7 15h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 15z M8 18l-1 3 M12 18l-1 3 M16 18l-1 3"/></symbol>
+  <symbol id="i-w-storm" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 14z M13 15l-3 4h4l-3 4"/></symbol>
+  <symbol id="i-w-snow" viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 0-8a5 5 0 0 0-9.6 1.5A3.25 3.25 0 0 0 7 14z M8 18h.01 M12 18h.01 M16 18h.01 M10 21h.01 M14 21h.01"/></symbol>
+  <symbol id="i-w-haze" viewBox="0 0 24 24"><path d="M4 7h16 M3 11h18 M5 15h14 M8 19h8"/></symbol>
+  <symbol id="i-w-wind" viewBox="0 0 24 24"><path d="M3 8h11a2.5 2.5 0 1 0-2.5-2.5 M3 12h15a3 3 0 1 1-3 3 M3 16h7"/></symbol>
+  <symbol id="i-t-cold" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 15.5v1"/></symbol>
+  <symbol id="i-t-cool" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 13v3.5"/></symbol>
+  <symbol id="i-t-mild" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 10.5v6"/></symbol>
+  <symbol id="i-t-warm" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 8v8.5"/></symbol>
+  <symbol id="i-t-hot" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v10.3a4 4 0 1 1-4 0z M12 5.5v11"/></symbol>
+  <symbol id="i-m-great" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M7.5 13.5h9a4.5 4.5 0 0 1-9 0z"/></symbol>
+  <symbol id="i-m-good" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M8.5 14.5a4 4 0 0 0 7 0"/></symbol>
+  <symbol id="i-m-okay" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M9 15h6"/></symbol>
+  <symbol id="i-m-tired" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M7.5 10.5h3 M13.5 10.5h3 M10.5 15.5h3"/></symbol>
+  <symbol id="i-m-rough" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M9 10h.01 M15 10h.01 M8.5 16.5a4 4 0 0 1 7 0"/></symbol>
+  <symbol id="i-postcard" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M13 5v14 M16 9h2 M16 12h2 M5.5 9h5 M5.5 12h4 M5.5 15h5"/></symbol>
 </svg>
 
 <div class="topguard" aria-hidden="true"></div>
@@ -1050,6 +1166,8 @@ function cleanNoteHTML(html){
 }
 // Notes keep their line breaks. A rich note (made with the editor's buttons) shows through cleanNoteHTML. Older plain
 // notes show as before: lines starting with "-", "*" or "•" become bullets. Everything is escaped, so a note can't carry HTML.
+// Anything a person types into, the rich note editor included: the page is never redrawn under it.
+const TYPING_SEL = 'input, textarea, select, [contenteditable="true"]';
 const RICH_NOTE = /<\/?(p|br|b|strong|i|em|u|ul|ol|li|div)\b/i;
 function noteHTML(text){
   text = String(text || '');
@@ -1112,7 +1230,7 @@ function cleanUsage(u){
 }
 function defaultTrip(){
   const now = new Date().toISOString();
-  return { id:uid(), createdAt:now, updatedAt:now, tripName:'', kind:'full', currency:'SGD', baseCurrency:'SGD', rates:{}, budgetTarget:null, start:'', end:'', cities:[], days:[], expenses:[], geocodeCache:{} };
+  return { id:uid(), createdAt:now, updatedAt:now, tripName:'', kind:'full', currency:'SGD', baseCurrency:'SGD', rates:{}, budgetTarget:null, start:'', end:'', cities:[], days:[], expenses:[], geocodeCache:{}, postcards:{} };
 }
 function newDay(date = ''){ return { id:uid(), date, city:'', notes:'', logistics:[], places:[] }; }
 
@@ -1201,6 +1319,18 @@ function migrateState(t){
     if(e.unit != null && e.qty != null) e.amount = round2(Number(e.unit) * Number(e.qty));
     e.amount = Number(e.amount) || 0;
   });
+  // Postcards: one per date. A fresh object is built, so odd keys (like __proto__) and stray fields never get in.
+  const pcIn = t.postcards && typeof t.postcards === 'object' && !Array.isArray(t.postcards) ? t.postcards : {};
+  const pcOut = {};
+  Object.keys(pcIn).forEach(k => {
+    const x = pcIn[k]; if(!okDate(k) || !x || typeof x !== 'object' || Array.isArray(x)) return;
+    const e = { html: typeof x.html === 'string' ? cleanNoteHTML(x.html) : '',
+      sky: Array.isArray(x.sky) ? [...new Set(x.sky.filter(v => PC_SKY.some(([q]) => q === v)))].slice(0, 2) : [],
+      temp: PC_TEMP.some(([q]) => q === x.temp) ? x.temp : '', mood: PC_MOOD.some(([q]) => q === x.mood) ? x.mood : '',
+      hi: typeof x.hi === 'string' ? x.hi.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, PC_HI_MAX) : '', at: iso(x.at) };
+    if(pcHasContent(e)) pcOut[k] = e;
+  });
+  t.postcards = {}; Object.keys(pcOut).sort().slice(-PC_MAX).forEach(k => { t.postcards[k] = pcOut[k]; });
   return t;
 }
 function loadLibrary(){
@@ -1303,6 +1433,37 @@ function findTodayTrip(){ for(const t of Object.values(library.trips)){ if(t.kin
 
 /* ===== plan for a day ===== */
 const STEPIC = { activity:'flag', transport:'train' };
+const PC_SKY  = [['sun','Sunny'],['partly','Some cloud'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm'],['snow','Snow'],['haze','Haze'],['wind','Windy']];
+const PC_TEMP = [['cold','Cold'],['cool','Cool'],['mild','Mild'],['warm','Warm'],['hot','Hot']];
+const PC_MOOD = [['great','Great'],['good','Good'],['okay','Okay'],['tired','Tired'],['rough','Rough']];
+const PC_HI_MAX = 200, PC_MAX = 400; // max entries kept per trip
+/* ===== postcards: one per date, in t.postcards ===== */
+const pcEntry = (t, date) => t.postcards && Object.hasOwn(t.postcards, date) ? t.postcards[date] : null;
+// The entry for a date, made empty if there isn't one yet (only call this when the person actually changes something).
+function pcEnsure(t, date){
+  if(!t.postcards || typeof t.postcards !== 'object') t.postcards = {};
+  return pcEntry(t, date) || (t.postcards[date] = { html:'', sky:[], temp:'', mood:'', hi:'', at:'' });
+}
+const pcHasContent = e => !!e && (!!String(e.html || '').replace(/<[^>]*>|&nbsp;|\s/g, '') || (e.sky || []).length > 0 || !!e.temp || !!e.mood || !!String(e.hi || '').trim());
+const pcDayDates = t => [...new Set(t.days.map(d => d.date).filter(okDate))].sort();
+function pcCount(t){ const ds = pcDayDates(t); return { written: ds.filter(d => pcHasContent(pcEntry(t, d))).length, total: ds.length }; }
+// Written postcards on dates that aren't trip days (a day was removed or moved later).
+function pcOtherDates(t){ const days = new Set(pcDayDates(t)); return Object.keys(t.postcards || {}).filter(d => okDate(d) && !days.has(d) && pcHasContent(pcEntry(t, d))).sort(); }
+function pcTouch(t, e){ e.at = new Date().toISOString(); changed(t); }
+// One day for a postcard: the plan in order plus hotels, and that day's spending in the trip's base currency.
+function pcSummary(t, date){
+  const stops = [], hotels = new Set();
+  t.days.filter(d => d.date === date).forEach(d => {
+    planOf(d).forEach(x => stops.push(x.kind === 'step' ? { time:x.t, name:x.d, kind:'activity' } : x.kind === 'flight' ? { time:x.t, name:x.p.name, kind:'flight' } : { time:x.t, name:x.p.name, kind:x.p.category === 'food' ? 'food' : 'attraction' }));
+    d.places.forEach(p => { if(p.type === 'hotel') hotels.add(p.name); });
+  });
+  hotels.forEach(name => stops.push({ time:'', name, kind:'hotel' }));
+  const rows = []; let missing = 0;
+  t.expenses.filter(e => e.date === date).forEach(e => { const v = conv(t, e.currency, t.baseCurrency, expTotal(e)); if(Number.isFinite(v)) rows.push({ desc:e.desc || catOf(e.category).k, amount:v }); else missing++; });
+  rows.sort((p, q) => q.amount - p.amount);
+  const rest = rows.slice(3);
+  return { stops, total:rows.reduce((s, r) => s + r.amount, 0), top:rows.slice(0, 3), more:{ count:rest.length, amount:rest.reduce((s, r) => s + r.amount, 0) }, missing };
+}
 function flightTime(p){ const a = p.arriveTime, d = p.departTime; return a && d && a < d ? a : (d || a || ''); }
 function planOf(d){
   const places = d.places.map((p, pi) => ({ kind:'place', p, pi, t:p.time || '' })).filter(x => x.p.type === 'activity');
@@ -2069,7 +2230,7 @@ async function syncNow(){
   }finally{
     syncing = false; saveSync(); saveNow();
     // Only redraw when something arrived from another device, and never under someone's typing.
-    const typing = document.activeElement && document.activeElement.matches('input, textarea, select');
+    const typing = document.activeElement && document.activeElement.matches(TYPING_SEL);
     const arrived = before !== JSON.stringify([library.trips, sharedOf(library)]);
     const bannerChanged = !!document.querySelector('.banner') !== !!syncBanner();
     if((arrived || bannerChanged) && !typing && !S.dialog && !drag) render();
@@ -2125,7 +2286,7 @@ function bar(){
   const tab = (k, l, extra = '') => `<button type="button" class="tab" data-act="nav" data-to="${esc(k)}" ${S.screen === k ? 'aria-current="page"' : ''} ${k !== 'home' && !t ? 'disabled' : ''}>${l}${extra}</button>`;
   return `<header class="bar"><div class="wrap bar-in">
     <button type="button" class="wordmark" data-act="nav" data-to="home" aria-label="Milo &amp; Miles, home">${I('plane')}Milo &amp; Miles</button>
-    <nav class="tabs" aria-label="Sections">${tab('home','Home')}${tab('overview','Overview')}${tab('itinerary','Itinerary', during ? ' <span class="today">Today</span>' : '')}${tab('budget','Budget')}</nav>
+    <nav class="tabs" aria-label="Sections">${tab('home','Home')}${tab('overview','Overview')}${tab('itinerary','Itinerary', during ? ' <span class="today">Today</span>' : '')}${tab('budget','Budget')}${t && t.kind === 'full' ? tab('postcards','Postcards') : ''}</nav>
     <div class="bar-right">
       <button type="button" class="syncbtn" data-act="syncbtn" data-s="${sy.s}" aria-label="${esc(sy.long)}">${I(sy.ic)}<span class="synctext">${esc(sy.long)}</span><span class="syncshort">${esc(sy.short)}</span></button>
       <button type="button" class="syncbtn setbtn" data-act="nav" data-to="settings" aria-label="Settings" ${S.screen === 'settings' ? 'aria-current="page"' : ''}>${I('gear')}<span class="synctext">Settings</span></button>
@@ -2197,6 +2358,38 @@ function spendSummary(t){
     </section>`;
 }
 function barRows(t, tt, cats){ return cats.map(c => `<dt><span class="cat-ic c-${CATKEY[c.k]}">${I(c.ic,'sm')}</span>${esc(c.k)}</dt><dd><span class="track"><span class="fill c-${CATKEY[c.k]}" style="width:${(tt.by[c.k] / tt.all * 100).toFixed(1)}%"></span></span></dd><dd class="v">${fmt(t.baseCurrency, tt.by[c.k])}</dd>`).join(''); }
+// Overview card: how many postcards are written, the latest one, and the next one to write.
+function pcCard(t){
+  const dates = pcDayDates(t); if(!dates.length) return '';
+  const { written, total } = pcCount(t);
+  const now = isoLocal(today());
+  const plainText = html => { const doc = new DOMParser().parseFromString(String(html || ''), 'text/html'); return (doc.body.textContent || '').replace(/\s+/g, ' ').trim(); };
+  const dots = dates.map(d => {
+    const cls = [pcHasContent(pcEntry(t, d)) && 'on', d === now && 'now'].filter(Boolean).join(' ');
+    return `<span${cls ? ` class="${esc(cls)}"` : ''}></span>`;
+  }).join('');
+  const latest = [...dates].reverse().find(d => pcHasContent(pcEntry(t, d)));
+  let latestHTML = '<p class="sub">No postcards yet.</p>';
+  if(latest){
+    const e = pcEntry(t, latest); const n = dates.indexOf(latest) + 1;
+    const day = t.days.find(d => d.date === latest); const city = day && String(day.city || '').trim();
+    const text = plainText(e.html); const hi = String(e.hi || '').trim() || (text.length > 120 ? text.slice(0, 120) + '…' : text);
+    const icons = [...(e.sky || []).map(k => I('w-' + esc(k), 'sm')), e.temp ? I('t-' + esc(e.temp), 'sm') : '', e.mood ? I('m-' + esc(e.mood), 'sm') : ''].filter(Boolean).join('');
+    latestHTML = `<button type="button" class="pc-latest" data-act="pcopen" data-date="${esc(latest)}" aria-label="Open postcard for Day ${esc(n)}">
+        <div><p class="sub">Latest · Day ${esc(n)}${city ? ', ' + esc(city) : ''}</p><p class="pc-hi">${esc(hi)}</p></div>
+        ${icons ? `<span class="pc-stamp" aria-hidden="true">${icons}</span>` : ''}
+      </button>`;
+  }
+  const unwritten = dates.find(d => !pcHasContent(pcEntry(t, d)));
+  const target = dates.includes(now) ? now : (unwritten || dates[0]);
+  const label = target === now ? "Write today's postcard" : (pcHasContent(pcEntry(t, target)) ? 'Open a postcard' : 'Write a postcard');
+  return `<section class="box pc-card" aria-labelledby="h-pc">
+      <div class="sechead"><h2 id="h-pc">${I('postcard')}Postcards</h2><p class="sub">${esc(written)} of ${esc(total)} days</p></div>
+      <div class="pc-dots" aria-hidden="true">${dots}</div>
+      ${latestHTML}
+      <div class="pc-card-acts"><button type="button" class="btn btn--primary" data-act="pcopen" data-date="${esc(target)}">${I('pen','sm')}${label}</button>${latest ? `<button type="button" class="link" data-act="nav" data-to="postcards">See all postcards</button>` : ''}</div>
+    </section>`;
+}
 function scrOverview(){
   const t = T(); const ti = tripDayIndex(t);
   if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead()}${t.expenses.length ? spendSummary(t) : ''}${noDaysHTML(t)}</div>`;
@@ -2222,7 +2415,7 @@ function scrOverview(){
     </li>`;
   }).join('');
   return `<div class="screen">${syncBanner()}${pageHead()}
-    ${spendSummary(t)}
+    <div class="ov-top">${spendSummary(t)}${pcCard(t)}</div>
     ${tripMapPanel('ov')}
     <section aria-labelledby="h-days"><div class="sechead"><h2 id="h-days">Day by day</h2><button type="button" class="btn btn--quiet" data-act="print">${I('print','sm')}Save as PDF</button></div>
       <div class="ovkey"><ul class="legend" aria-label="Key">${[['attraction','pin','Sight'],['food','bowl','Food'],['activity','flag','Activity'],['air','plane','Flight'],['hotel','bed','Hotel']].map(([c, ic, l]) => `<li><span class="keydot c-${c}"></span><span class="cat-ic c-${c}">${I(ic,'sm')}</span>${l}</li>`).join('')}</ul>
@@ -2562,6 +2755,75 @@ function scrBudget(){
     </div>
     <section class="box" aria-labelledby="h-led"><div class="sechead"><h2 id="h-led">${I('receipt')}All expenses</h2><span class="sub">Oldest first</span></div>
       ${t.expenses.length ? `<div class="tablewrap"><table class="ledger"><thead><tr><th scope="col">Date</th><th scope="col">Item</th><th scope="col">Breakdown</th><th scope="col" class="r">Amount</th><th scope="col" class="r">In ${esc(t.baseCurrency)}</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<p class="empty">No expenses yet. Add the flights first, they are usually the biggest cost.</p>`}</section></div>`;
+}
+
+/* ===== Postcards ===== */
+// Which date the Postcards screen opens on: today if it's a trip day, else the first unwritten day of a trip that is
+// past or ongoing, else the first day.
+function pcPick(t){
+  const ds = pcDayDates(t); if(!ds.length) return '';
+  const td = isoLocal(today());
+  if(ds.includes(td)) return td;
+  if(ds[0] <= td){ const f = ds.find(d => !pcHasContent(pcEntry(t, d))); if(f) return f; }
+  return ds[0];
+}
+function pcSavedHTML(e){
+  let tm = ''; if(e && e.at){ const d = new Date(e.at); if(!isNaN(d)) tm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  return tm ? `${I('check','sm')}Saved · last edited ${esc(tm)}` : '';
+}
+function scrPostcards(){
+  const t = T();
+  if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(true)}${noDaysHTML(t)}</div>`;
+  const ds = pcDayDates(t), others = pcOtherDates(t), all = [...ds, ...others];
+  if(!all.includes(S.pcDate)) S.pcDate = pcPick(t) || others[0] || '';
+  // Postcards are kept by date, so days without one can't hold a postcard yet.
+  if(!all.length) return `<div class="screen">${syncBanner()}${pageHead()}<section class="box" aria-labelledby="h-pcnd"><div class="sechead"><h3 id="h-pcnd">${I('postcard')}Postcards need dates</h3></div><p>Each postcard belongs to a date. Give your days a date in the Itinerary (Edit day), then come back to write.</p><div class="chips"><button type="button" class="btn btn--primary" data-act="nav" data-to="itinerary">Open the Itinerary</button></div></section></div>`;
+  const date = S.pcDate, e = pcEntry(t, date), td = isoLocal(today());
+  const dayIdx = ds.indexOf(date), first = t.days.find(d => d.date === date);
+  const city = first ? first.city : '';
+  const tab = (dt, top) => { const w = pcHasContent(pcEntry(t, dt)), dd = t.days.find(d => d.date === dt); return `<button type="button" class="daytab ${w ? '' : 'pc-unwritten'}" data-act="pcday" data-date="${esc(dt)}" aria-current="${dt === date}"><b>${dt === td ? 'Today' : esc(top)}${w ? '<span class="pc-dot"></span>' : ''}</b><span>${dShort(dt)}${dd && dd.city ? ', ' + esc(dd.city) : ''}</span></button>`; };
+  const tabs = ds.map((dt, j) => tab(dt, 'Day ' + (j + 1))).join('') + others.map(dt => tab(dt, 'Other day')).join('');
+  const picks = (act, list, on, label, hint) => `<div class="pc-row"><span>${esc(label)}${hint ? ' · ' + esc(hint) : ''}</span><div class="pc-picks" role="group" aria-label="${esc(label)}">${list.map(([k, l]) => `<button type="button" class="pc-pick" data-act="${esc(act)}" data-k="${esc(k)}" aria-pressed="${on.includes(k)}">${I(({ pcsky:'w-', pctemp:'t-', pcmood:'m-' })[act] + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
+  const sum = pcSummary(t, date);
+  const stops = sum.stops.length ? `<ul class="pc-stops">${sum.stops.map(x => `<li class="k-${esc(x.kind)}"><span>${esc(x.time)}</span><span class="pc-d"></span><span>${esc(x.name)}</span></li>`).join('')}</ul>` : `<p class="empty">Nothing in the Itinerary for this day.</p>`;
+  const spend = sum.total > 0 || sum.top.length || sum.missing
+    ? `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`
+    : `<p class="empty">Nothing in Budget for this day.</p>`;
+  const cnt = pcCount(t); const ee = e || { html:'', sky:[], temp:'', mood:'', hi:'' };
+  return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(false, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
+    <div class="pc-grid">
+      <div class="pc-main">
+        <div class="dayhead"><div><h2 style="font-size:var(--text-display)">${esc(city) || 'Where to?'}</h2><p>${dayIdx > -1 ? `Day ${dayIdx + 1}, ` : 'Other day, '}${dLong(date)}</p><p class="sub">Postcards: ${esc(cnt.written)} of ${esc(cnt.total)} days written</p></div>
+          <div class="chips"><p class="pc-saved" id="pcsaved" role="status">${pcSavedHTML(e)}</p><button type="button" class="btn btn--quiet" data-act="print">Print postcards</button></div></div>
+        <section class="box" aria-labelledby="h-pcq"><div class="sechead"><h3 id="h-pcq">${I('postcard')}How was today?</h3></div>
+          <div class="pc-groups">${picks('pcsky', PC_SKY, ee.sky, 'Sky', 'pick up to 2')}${picks('pctemp', PC_TEMP, [ee.temp], 'Temperature')}${picks('pcmood', PC_MOOD, [ee.mood], 'Mood')}</div>
+          <div class="field"><label for="pchi">Highlight of the day · the front of the postcard</label><input id="pchi" class="input" data-in="pchi" maxlength="${esc(PC_HI_MAX)}" value="${esc(ee.hi)}" placeholder="One line you want to remember"></div></section>
+        <section class="box" aria-labelledby="h-pct"><div class="sechead"><h3 id="h-pct">Your postcard</h3></div>${noteEditor('pctext', 'data-in="pctext"', ee.html, 'The back, in your words', 'What happened today?')}</section>
+      </div>
+      <aside class="pc-aside" aria-label="The day at a glance">
+        <section class="box" aria-labelledby="h-pcw"><div class="sechead"><h3 id="h-pcw">${I('pin')}Where you went</h3></div>${stops}</section>
+        <section class="box" aria-labelledby="h-pcs"><div class="sechead"><h3 id="h-pcs">${I('receipt')}What you spent</h3></div>${spend}</section>
+      </aside>
+    </div>
+    ${pcPrintHTML(t)}</div>`;
+}
+// The keepsake: one printed page per written day (trip days in order, then other days). Hidden on screen.
+function pcPrintHTML(t){
+  const ds = pcDayDates(t), others = pcOtherDates(t);
+  const lab = (list, k) => { const f = list.find(x => x[0] === k); return f ? f[1] : ''; };
+  const rows = [...ds.map((d, j) => [d, `Day ${j + 1} of ${ds.length}`]), ...others.map(d => [d, 'Other day'])].filter(r => pcHasContent(pcEntry(t, r[0])));
+  const pages = rows.map(([date, tag], i) => {
+    const e = pcEntry(t, date), sum = pcSummary(t, date), d = t.days.find(x => x.date === date);
+    const stamp = [(e.sky || []).map(k => lab(PC_SKY, k)).filter(Boolean).join(', '), lab(PC_TEMP, e.temp), lab(PC_MOOD, e.mood) ? lab(PC_MOOD, e.mood) + ' day' : ''].filter(Boolean).join(' · ');
+    const stops = sum.stops.length ? `<div class="pc-col"><span class="pc-k">Where we went</span>${sum.stops.map(x => `<div class="pc-li"><span>${esc(x.name)}</span><span>${esc(x.kind === 'hotel' ? 'Night' : x.time)}</span></div>`).join('')}</div>` : '';
+    const spend = sum.total > 0 || sum.top.length || sum.missing ? `<div class="pc-col"><span class="pc-k">What we spent · ${fmt(t.baseCurrency, sum.total)}</span>${sum.top.map(x => `<div class="pc-li"><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></div>`).join('')}${sum.more && sum.more.count ? `<div class="pc-li pc-more"><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></div>` : ''}${sum.missing ? `<p class="pc-note">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until an exchange rate is added.</p>` : ''}</div>` : '';
+    return `<article class="pc-page"><header class="pc-head"><span class="pc-k">${esc(tripLabel(t))} · Postcards</span><span class="pc-k">${esc(tag)}</span></header>
+      <div class="pc-title"><h1>${esc(d && d.city ? d.city : dLong(date))}</h1>${d && d.city ? `<p>${dLong(date)}</p>` : ''}</div>
+      ${stamp ? `<p class="pc-weather">${esc(stamp)}</p>` : ''}${e.hi ? `<blockquote>${esc(e.hi)}</blockquote>` : ''}${e.html ? `<div class="pc-text">${noteHTML(e.html)}</div>` : ''}
+      ${stops || spend ? `<div class="pc-cols">${stops}${spend}</div>` : ''}
+      <footer class="pc-foot"><span class="pc-k">Milo &amp; Miles</span><span class="pc-k">${esc(i + 1)}</span></footer></article>`;
+  }).join('');
+  return `<div class="pc-print">${pages || `<article class="pc-page"><p class="pc-text">No postcards written yet.</p></article>`}</div>`;
 }
 
 /* ===== Settings ===== */
@@ -2954,7 +3216,7 @@ async function autoLocate(){
     await sleep(350);
   }
   geoBusy = false; saveSoon();
-  if(hit){ changed(t); if(S.screen === 'itinerary' && !S.dialog && !document.activeElement.matches('input, textarea, select')) render(); }
+  if(hit){ changed(t); if(S.screen === 'itinerary' && !S.dialog && !document.activeElement.matches(TYPING_SEL)) render(); }
 }
 
 /* ===== render ===== */
@@ -2970,7 +3232,8 @@ function render(){
   applyPrefs();
   if(S.gate){ app.innerHTML = gateHTML(); document.title = 'Milo & Miles'; if(!document.activeElement || document.activeElement === document.body) document.querySelector('.gate input, .gate .gate-main')?.focus(); return; }
   if(!T() && S.screen !== 'settings') S.screen = 'home';
-  const scr = { home:scrHome, overview:scrOverview, itinerary:scrItinerary, budget:scrBudget, settings:scrSettings }[S.screen]();
+  if(S.screen === 'postcards' && T() && T().kind !== 'full') S.screen = 'overview';
+  const scr = { home:scrHome, overview:scrOverview, itinerary:scrItinerary, budget:scrBudget, postcards:scrPostcards, settings:scrSettings }[S.screen]();
   Object.values(MAPS).forEach(M => { if(M && M.el.parentNode) M.el.remove(); });
   // The day strip is rebuilt on every render, which would reset its horizontal scroll to Day 1. Keep the old
   // position, then centre the current day tab if it has been scrolled out of view. Only the strip scrolls here,
@@ -3121,7 +3384,7 @@ document.addEventListener('click', e => {
   const t = T();
   switch(a){
     case 'gotoday': { const h = findTodayTrip(); if(h){ openTrip(h.t.id, 'itinerary'); S.day = h.i; } } break;
-    case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); break;
+    case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); if(el.dataset.to === 'postcards' && t && t.kind === 'full') S.pcDate = pcPick(t); break;
     case 'syncbtn': if(sync.token){ syncNow(); return; } S.screen = 'settings'; window.scrollTo(0, 0); break;
     case 'syncnow': syncNow(); return;
     case 'savetoken': {
@@ -3156,6 +3419,14 @@ document.addEventListener('click', e => {
     case 'theme': dev.theme = el.dataset.v; saveDev(); break;
     case 'sz': dev.scale = Math.max(.8, Math.min(1.5, +(dev.scale + .1 * el.dataset.d).toFixed(1))); saveDev(); break;
     case 'print': window.print(); return;
+    case 'pcday': if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.scrollDay = true; break;
+    case 'pcopen': S.screen = 'postcards'; if(okDate(el.dataset.date)) S.pcDate = el.dataset.date; S.dialog = null; window.scrollTo(0, 0); break;
+    case 'pcsky': case 'pctemp': case 'pcmood': {
+      if(!okDate(S.pcDate)) return; const k = el.dataset.k; const e = pcEnsure(t, S.pcDate);
+      if(a === 'pcsky'){ if(!PC_SKY.some(x => x[0] === k)) return; e.sky = e.sky.includes(k) ? e.sky.filter(x => x !== k) : [...e.sky, k].slice(-2); }
+      else { const list = a === 'pctemp' ? PC_TEMP : PC_MOOD; if(!list.some(x => x[0] === k)) return; const f = a === 'pctemp' ? 'temp' : 'mood'; e[f] = e[f] === k ? '' : k; }
+      pcTouch(t, e);
+    } break;
     case 'dialog':
       S.dialog = el.dataset.d; S.addErr = null; if(el.dataset.d === 'add'){ resetAdd(); } break;
     case 'gunlock': gateUnlock(); return;
@@ -3315,6 +3586,13 @@ document.addEventListener('input', e => {
     case 'tripname': trip.tripName = t.value; changed(); break;
     case 'dcity': d.city = t.value; changed(); break;
     case 'dnotes': d.notes = noteValue(t); changed(); break;
+    case 'pchi': case 'pctext': {
+      if(!okDate(S.pcDate)) break;
+      const e = pcEnsure(trip, S.pcDate);
+      if(t.dataset.in === 'pchi') e.hi = t.value.slice(0, PC_HI_MAX); else e.html = noteValue(t);
+      pcTouch(trip, e);
+      const sv = document.getElementById('pcsaved'), h = pcSavedHTML(e); if(sv && sv.dataset.h !== h){ sv.dataset.h = h; sv.innerHTML = h; } // only when the minute changes, so screen readers don't repeat it
+    } break;
     case 'ttime': d.logistics[+t.dataset.k].time = t.value; changed(); break;
     case 'tdesc': d.logistics[+t.dataset.k].desc = t.value; changed(); break;
     case 'tnote': d.logistics[+t.dataset.k].note = noteValue(t); changed(); break;
@@ -3489,7 +3767,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', () => { if(sync.token) syncNow(); });
 window.addEventListener('offline', () => { if(sync.token){ S.syncState = 'offline'; paintSync(); } });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { Object.values(MAPS).forEach(M => { if(M && M.el.isConnected) M.resize(); }); }, 150); });
-setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches('input, textarea, select')) paintSync(); }, 60000);
+setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches(TYPING_SEL)) paintSync(); }, 60000);
 // While the app is open, check every two minutes for changes made on your other devices.
 setInterval(() => { if(sync.token && !S.gate && document.visibilityState === 'visible' && navigator.onLine && !syncing) syncNow(); }, SYNC_CHECK);
 if('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
