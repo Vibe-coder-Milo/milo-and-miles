@@ -350,3 +350,33 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
   .pc-foot { display: flex; justify-content: space-between; padding-top: 8pt; border-top: .5pt solid #bbb; }
   .pc-cols:empty { display: none; }
 }
+
+/* ===== Went or skipped ===== */
+.went { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; flex-shrink: 0; }
+.went-b { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); opacity: 0.6; cursor: pointer; touch-action: manipulation; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
+.went-b .ic { width: 18px; height: 18px; }
+.went-b:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; opacity: 1; }
+@media (hover: hover) { .went-b:hover { opacity: 1; background: var(--color-paper-2); color: var(--color-ink); } }
+.went-b[aria-pressed="true"], .went-b[aria-pressed="true"]:hover { opacity: 1; }
+.went-b[aria-pressed="true"][data-v="yes"], .went-b[aria-pressed="true"][data-v="yes"]:hover { background: var(--color-now); color: var(--color-now-ink); }
+.went-b[aria-pressed="true"][data-v="no"], .went-b[aria-pressed="true"][data-v="no"]:hover { background: var(--color-error-wash); color: var(--color-error); }
+.went.sm .went-b { width: 40px; height: 40px; }
+/* a skipped stop: name struck through and muted, number badge faded */
+.item.skipped .item-name .nm { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); text-decoration-thickness: 1.5px; }
+.item.skipped .item-name .row-open { color: inherit; text-decoration: inherit; }
+.item.skipped .badge { opacity: 0.45; }
+/* the pair sits on the name line: right of the name when there's room, wrapping below it when not */
+.item-name > .went { margin-left: auto; margin-block: -8px; }
+.item-name .went-b .ic { color: inherit; }
+/* Overview "Day by day": a quiet mark after the name */
+.ov-went { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle; }
+.ov-went .ic { width: 16px; height: 16px; }
+.ov-went.yes { color: var(--color-accent); }
+.ov-went.no { color: var(--color-error); }
+.ovrow.skipped .nm { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); }
+.ovrow.skipped .badge { opacity: .45; }
+/* Postcards "Where you went" */
+.pc-stops > li:has(.went) { grid-template-columns: 3.5rem 10px minmax(0, 1fr) auto; padding-block: 0; }
+.pc-stops > li > .went { min-width: 0; color: inherit; }
+.pc-stops > li.skipped > :nth-child(3) { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); }
+.pc-stops > li.skipped .pc-d { opacity: 0.45; }
