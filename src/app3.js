@@ -557,6 +557,18 @@ document.addEventListener('click', e => {
       }
       f.d.places.splice(f.i, 1); if(S.mapPopup === f.p.id) S.mapPopup = S.mapFocus = null; changed(); undoToast(`Removed ${f.p.name}`, () => { f.d.places.splice(f.i, 0, f.p); changed(); }); } break;
     case 'undo': { const fn = S.undo; S.undo = null; document.querySelector('.toast')?.remove(); if(fn){ fn(); announce('Restored'); } } break;
+    case 'went': {
+      // Tap a mark to set it, tap the filled one to clear it. Only sights, food and activities on a day that is today or earlier.
+      const v = el.dataset.v; if(!WENT.includes(v)) return;
+      let obj = null, day = null;
+      if(el.dataset.id !== undefined){ const f = findPlace(el.dataset.id); if(f && f.p.type === 'activity'){ obj = f.p; day = f.d; } }
+      else { const dd = t.days[+el.dataset.day]; if(dd && Number.isInteger(+el.dataset.k)) obj = dd.logistics[+el.dataset.k] || null; day = dd; }
+      if(!obj || !dayMarkable(day)) return;
+      if(obj.went === v) delete obj.went; else obj.went = v;
+      changed(); render();
+      const sel = el.dataset.id !== undefined ? `[data-id="${CSS.escape(el.dataset.id)}"]` : `[data-day="${CSS.escape(el.dataset.day)}"][data-k="${CSS.escape(el.dataset.k)}"]`;
+      document.querySelector(`.went-b[data-act="went"][data-v="${v}"]${sel}`)?.focus();
+    } return;
     case 'edittime': S.editTime = +el.dataset.k; S.editItem = null; break;
     case 'donetime': S.editTime = null; break;
     case 'deltime': { const dd = t.days[S.day]; const k = +el.dataset.k; const [x] = dd.logistics.splice(k, 1); S.editTime = null; changed(); undoToast(`Removed ${x.desc || 'the activity'}`, () => { dd.logistics.splice(k, 0, x); changed(); }); } break;
@@ -695,8 +707,8 @@ document.addEventListener('change', e => {
     case 'mofrom': trip.start = t.value; changed(); break;
     case 'moto': trip.end = t.value; changed(); break;
     case 'findplace': S.mapFocus = t.value || null; S.mapPopup = t.value || null; render(); break;
-    case 'movestep': { const from = trip.days[S.day]; const [x] = from.logistics.splice(+t.dataset.k, 1); trip.days[+t.value].logistics.push(x); S.editTime = null; changed(); announce(`Moved ${x.desc || 'the activity'} to Day ${+t.value + 1}`); render(); } break;
-    case 'moveto': { const f = findPlace(t.dataset.id); const to = +t.value; f.d.places.splice(f.i, 1); trip.days[to].places.push(f.p); S.editItem = null; changed(); announce(`Moved ${f.p.name} to Day ${to + 1}`); render(); } break;
+    case 'movestep': { const from = trip.days[S.day]; const [x] = from.logistics.splice(+t.dataset.k, 1); if(+t.value !== S.day) delete x.went; trip.days[+t.value].logistics.push(x); S.editTime = null; changed(); announce(`Moved ${x.desc || 'the activity'} to Day ${+t.value + 1}`); render(); } break;
+    case 'moveto': { const f = findPlace(t.dataset.id); const to = +t.value; f.d.places.splice(f.i, 1); if(trip.days[to] !== f.d) delete f.p.went; trip.days[to].places.push(f.p); S.editItem = null; changed(); announce(`Moved ${f.p.name} to Day ${to + 1}`); render(); } break;
   }
 });
 document.addEventListener('keydown', e => {
@@ -741,7 +753,7 @@ const rowObj = (t, what, day, idx) => { const dd = t.days[day]; return dd ? (wha
 // Drag or arrow keys: moves a place or a step to another spot in the plan, on the same day or another.
 function moveInPlan(what, fromDay, fromIdx, toDay, target, before){
   const t = T(); const key = what === 's' ? 'logistics' : 'places'; const obj = rowObj(t, what, fromDay, fromIdx); if(!obj || obj === target) return;
-  if(toDay !== fromDay){ t.days[fromDay][key].splice(fromIdx, 1); t.days[toDay][key].push(obj); }
+  if(toDay !== fromDay){ t.days[fromDay][key].splice(fromIdx, 1); t.days[toDay][key].push(obj); delete obj.went; } // a mark belongs to the day it was made on
   const timed = what === 's' ? !!obj.time : !!obj.time;
   if(!timed) placeInPlan(t.days[toDay], obj, target, before);
   else if(toDay !== fromDay) delete obj.o; // on its new day a row with a time goes in by its time
@@ -752,7 +764,7 @@ function moveInPlan(what, fromDay, fromIdx, toDay, target, before){
 }
 function moveItem(what, fromDay, fromIdx, toDay, toIdx){
   const t = T(); const key = what === 's' ? 'logistics' : 'places';
-  const src = t.days[fromDay][key]; const [x] = src.splice(fromIdx, 1); const dst = t.days[toDay][key];
+  const src = t.days[fromDay][key]; const [x] = src.splice(fromIdx, 1); if(fromDay !== toDay) delete x.went; const dst = t.days[toDay][key];
   let at = toIdx == null ? dst.length : toIdx; if(fromDay === toDay && fromIdx < at) at -= 1;
   dst.splice(Math.max(0, Math.min(at, dst.length)), 0, x);
   const name = what === 's' ? (x.desc || 'the activity') : x.name;

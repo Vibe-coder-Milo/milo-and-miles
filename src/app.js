@@ -212,6 +212,7 @@ function migrateState(t){
       if(l.kind !== 'activity') l.kind = 'activity'; // old saves had a separate 'transport' kind; it is all Activity now
       if(l.note !== undefined && typeof l.note !== 'string') l.note = String(l.note || '');
       if(l.o !== undefined && !Number.isFinite(l.o)) delete l.o; // its place in the day's order
+      if(!WENT.includes(l.went)) delete l.went;
     });
     d.places.forEach(p => {
       p.id = cleanId(p.id, seen);
@@ -231,6 +232,7 @@ function migrateState(t){
         if(c && typeof c.lat === 'number' && typeof c.lon === 'number' && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180){ p.lat = c.lat; p.lon = c.lon; }
       }
       if(p.type === 'activity') p.time = normalizeTimeForInput(p.time);
+      if(p.type !== 'activity' || !WENT.includes(p.went)) delete p.went; // 'yes' or 'no' on a sight or food stop, nothing else
       if(p.type === 'flight'){ p.departTime = normalizeTimeForInput(p.departTime); p.arriveTime = normalizeTimeForInput(p.arriveTime); }
     });
   });
@@ -382,7 +384,8 @@ function pcTouch(t, e){ e.at = new Date().toISOString(); changed(t); }
 function pcSummary(t, date){
   const stops = [], hotels = new Set();
   t.days.filter(d => d.date === date).forEach(d => {
-    planOf(d).forEach(x => stops.push(x.kind === 'step' ? { time:x.t, name:x.d, kind:'activity' } : x.kind === 'flight' ? { time:x.t, name:x.p.name, kind:'flight' } : { time:x.t, name:x.p.name, kind:x.p.category === 'food' ? 'food' : 'attraction' }));
+    const di = t.days.indexOf(d);
+    planOf(d).forEach(x => stops.push(x.kind === 'step' ? { time:x.t, name:x.d, kind:'activity', markable:true, went:d.logistics[x.k].went || '', ref:{ day:di, k:x.k } } : x.kind === 'flight' ? { time:x.t, name:x.p.name, kind:'flight', markable:false, went:'' } : { time:x.t, name:x.p.name, kind:x.p.category === 'food' ? 'food' : 'attraction', markable:true, went:x.p.went || '', ref:{ id:x.p.id } }));
     d.places.forEach(p => { if(p.type === 'hotel') hotels.add(p.name); });
   });
   hotels.forEach(name => stops.push({ time:'', name, kind:'hotel' }));
@@ -391,6 +394,15 @@ function pcSummary(t, date){
   rows.sort((p, q) => q.amount - p.amount);
   const rest = rows.slice(3);
   return { stops, total:rows.reduce((s, r) => s + r.amount, 0), top:rows.slice(0, 3), more:{ count:rest.length, amount:rest.reduce((s, r) => s + r.amount, 0) }, missing };
+}
+// "Did I go?" marks: p.went / l.went is 'yes' or 'no' on a sight, food stop or activity; absent = unmarked.
+const WENT = ['yes', 'no'];
+// Marks show only on a day that is today or earlier.
+const dayMarkable = d => !!d && okDate(d.date) && d.date <= isoLocal(today());
+// The quiet icon pair. attrs is pre-escaped attribute text naming the stop (data-id, or data-day and data-k).
+function wentBtns(v, attrs, name, cls = ''){
+  const b = (val, icon, label) => `<button type="button" class="went-b" data-act="went" data-v="${val}" ${attrs} aria-pressed="${v === val}" aria-label="${esc(label + name)}">${I(icon, 'sm')}</button>`;
+  return `<span class="went ${esc(cls)}">${v !== 'no' ? b('yes', 'check', 'Went to ') : ''}${v !== 'yes' ? b('no', 'x', "Didn't go to ") : ''}</span>`;
 }
 function flightTime(p){ const a = p.arriveTime, d = p.departTime; return a && d && a < d ? a : (d || a || ''); }
 function planOf(d){

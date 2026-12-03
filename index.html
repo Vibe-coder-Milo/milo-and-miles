@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-yI4azw1S2RxzBlCscmyrBkgFzBeZ4oElrUtMn/5pTfk=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-8bkgYRnB7+atuGig5y4wHbyXq5un3/8dKUpyYv9z0VE=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -1010,6 +1010,29 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
   .pc-foot { display: flex; justify-content: space-between; padding-top: 8pt; border-top: .5pt solid #bbb; }
   .pc-cols:empty { display: none; }
 }
+
+/* ===== Went or skipped ===== */
+.went { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; flex-shrink: 0; }
+.went-b { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-muted); opacity: 0.6; cursor: pointer; touch-action: manipulation; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out); }
+.went-b .ic { width: 18px; height: 18px; }
+.went-b:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; opacity: 1; }
+@media (hover: hover) { .went-b:hover { opacity: 1; background: var(--color-paper-2); color: var(--color-ink); } }
+.went-b[aria-pressed="true"], .went-b[aria-pressed="true"]:hover { opacity: 1; }
+.went-b[aria-pressed="true"][data-v="yes"], .went-b[aria-pressed="true"][data-v="yes"]:hover { background: var(--color-now); color: var(--color-now-ink); }
+.went-b[aria-pressed="true"][data-v="no"], .went-b[aria-pressed="true"][data-v="no"]:hover { background: var(--color-error-wash); color: var(--color-error); }
+.went.sm .went-b { width: 40px; height: 40px; }
+/* a skipped stop: name struck through and muted, number badge faded */
+.item.skipped .item-name .nm { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); text-decoration-thickness: 1.5px; }
+.item.skipped .item-name .row-open { color: inherit; text-decoration: inherit; }
+.item.skipped .badge { opacity: 0.45; }
+/* the pair sits on the name line: right of the name when there's room, wrapping below it when not */
+.item-name > .went { margin-left: auto; margin-block: -8px; }
+.item-name .went-b .ic { color: inherit; }
+/* Postcards "Where you went" */
+.pc-stops > li:has(.went) { grid-template-columns: 3.5rem 10px minmax(0, 1fr) auto; padding-block: 0; }
+.pc-stops > li > .went { min-width: 0; color: inherit; }
+.pc-stops > li.skipped > :nth-child(3) { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); }
+.pc-stops > li.skipped .pc-d { opacity: 0.45; }
 </style>
 </head>
 <body>
@@ -1023,6 +1046,7 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
   <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
@@ -1284,6 +1308,7 @@ function migrateState(t){
       if(l.kind !== 'activity') l.kind = 'activity'; // old saves had a separate 'transport' kind; it is all Activity now
       if(l.note !== undefined && typeof l.note !== 'string') l.note = String(l.note || '');
       if(l.o !== undefined && !Number.isFinite(l.o)) delete l.o; // its place in the day's order
+      if(!WENT.includes(l.went)) delete l.went;
     });
     d.places.forEach(p => {
       p.id = cleanId(p.id, seen);
@@ -1303,6 +1328,7 @@ function migrateState(t){
         if(c && typeof c.lat === 'number' && typeof c.lon === 'number' && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180){ p.lat = c.lat; p.lon = c.lon; }
       }
       if(p.type === 'activity') p.time = normalizeTimeForInput(p.time);
+      if(p.type !== 'activity' || !WENT.includes(p.went)) delete p.went; // 'yes' or 'no' on a sight or food stop, nothing else
       if(p.type === 'flight'){ p.departTime = normalizeTimeForInput(p.departTime); p.arriveTime = normalizeTimeForInput(p.arriveTime); }
     });
   });
@@ -1454,7 +1480,8 @@ function pcTouch(t, e){ e.at = new Date().toISOString(); changed(t); }
 function pcSummary(t, date){
   const stops = [], hotels = new Set();
   t.days.filter(d => d.date === date).forEach(d => {
-    planOf(d).forEach(x => stops.push(x.kind === 'step' ? { time:x.t, name:x.d, kind:'activity' } : x.kind === 'flight' ? { time:x.t, name:x.p.name, kind:'flight' } : { time:x.t, name:x.p.name, kind:x.p.category === 'food' ? 'food' : 'attraction' }));
+    const di = t.days.indexOf(d);
+    planOf(d).forEach(x => stops.push(x.kind === 'step' ? { time:x.t, name:x.d, kind:'activity', markable:true, went:d.logistics[x.k].went || '', ref:{ day:di, k:x.k } } : x.kind === 'flight' ? { time:x.t, name:x.p.name, kind:'flight', markable:false, went:'' } : { time:x.t, name:x.p.name, kind:x.p.category === 'food' ? 'food' : 'attraction', markable:true, went:x.p.went || '', ref:{ id:x.p.id } }));
     d.places.forEach(p => { if(p.type === 'hotel') hotels.add(p.name); });
   });
   hotels.forEach(name => stops.push({ time:'', name, kind:'hotel' }));
@@ -1463,6 +1490,15 @@ function pcSummary(t, date){
   rows.sort((p, q) => q.amount - p.amount);
   const rest = rows.slice(3);
   return { stops, total:rows.reduce((s, r) => s + r.amount, 0), top:rows.slice(0, 3), more:{ count:rest.length, amount:rest.reduce((s, r) => s + r.amount, 0) }, missing };
+}
+// "Did I go?" marks: p.went / l.went is 'yes' or 'no' on a sight, food stop or activity; absent = unmarked.
+const WENT = ['yes', 'no'];
+// Marks show only on a day that is today or earlier.
+const dayMarkable = d => !!d && okDate(d.date) && d.date <= isoLocal(today());
+// The quiet icon pair. attrs is pre-escaped attribute text naming the stop (data-id, or data-day and data-k).
+function wentBtns(v, attrs, name, cls = ''){
+  const b = (val, icon, label) => `<button type="button" class="went-b" data-act="went" data-v="${val}" ${attrs} aria-pressed="${v === val}" aria-label="${esc(label + name)}">${I(icon, 'sm')}</button>`;
+  return `<span class="went ${esc(cls)}">${v !== 'no' ? b('yes', 'check', 'Went to ') : ''}${v !== 'yes' ? b('no', 'x', "Didn't go to ") : ''}</span>`;
 }
 function flightTime(p){ const a = p.arriveTime, d = p.departTime; return a && d && a < d ? a : (d || a || ''); }
 function planOf(d){
@@ -2433,6 +2469,7 @@ function itemHTML(p, i, pi, t = null, n = null){
   const cls = p.type === 'activity' ? 'c-' + p.category : p.type === 'flight' ? 'c-air' : 'c-hotel';
   const badge = n != null ? `<span class="badge ${cls}">${n}</span>` : `<span class="badge ${cls}">${I(placeIcon(p),'sm')}</span>`;
   const editing = S.editItem === p.id;
+  const marks = p.type === 'activity' && dayMarkable(trip.days[i]);
   const noPin = p.type !== 'flight' && p.lat == null;
   const move = p.type !== 'hotel' ? moveSelect('mv' + p.id, `data-in="moveto" data-id="${esc(p.id)}"`, i) : '';
   const timeField = p.type === 'activity' ? `<div class="field" style="max-width:12rem"><label for="pt${esc(p.id)}">Time (optional)</label><input id="pt${esc(p.id)}" type="time" class="input num" data-in="ptime" data-id="${esc(p.id)}" value="${esc(p.time || '')}"></div>`
@@ -2440,12 +2477,12 @@ function itemHTML(p, i, pi, t = null, n = null){
   const kindField = p.type === 'activity' ? `<div class="seg" role="group" aria-label="Type"><button type="button" data-act="pcat" data-id="${esc(p.id)}" data-c="attraction" aria-pressed="${p.category === 'attraction'}">Sight</button><button type="button" data-act="pcat" data-id="${esc(p.id)}" data-c="food" aria-pressed="${p.category === 'food'}">Food</button></div>` : '';
   const stayEdit = editing && p.type === 'hotel' ? (r => r ? stayPickers(trip, r[0], r[1], ['si' + p.id, 'so' + p.id], [`data-in="stayin" data-id="${esc(p.id)}"`, `data-in="stayout" data-id="${esc(p.id)}"`]) : '')(stayRun(trip, p.name, i)) : '';
   const edit = editing ? `<div class="item-edit">${kindField}<div class="field"><label for="pn${esc(p.id)}">Name</label><input id="pn${esc(p.id)}" class="input" data-in="pname" data-id="${esc(p.id)}" value="${esc(p.name)}"></div>${timeField}${noteEditor('nt' + p.id, `data-in="pnote" data-id="${esc(p.id)}"`, p.note, p.type === 'flight' ? 'Booking details' : 'Note', p.type === 'flight' ? 'Booking reference, seats, terminal' : p.type === 'hotel' ? 'Room type, check-in time, breakfast' : 'Why you picked it, what to order')}${p.type === 'hotel' ? stayEdit : move}<div class="chips"><button type="button" class="btn" data-act="doneitem">Done</button>${p.type !== 'flight' && p.lat != null ? `<button type="button" class="btn btn--quiet" data-act="pick" data-id="${esc(p.id)}">Move the pin</button>` : ''}</div></div>` : '';
-  return `<li class="item ${timed ? 'timed' : ''}" ${p.type === 'activity' ? `data-drag-item="p:${esc(i)}:${esc(pi)}"` : ''}>
+  return `<li class="item ${timed ? 'timed' : ''}${marks ? ' marks' : ''}${marks && p.went === 'no' ? ' skipped' : ''}" ${p.type === 'activity' ? `data-drag-item="p:${esc(i)}:${esc(pi)}"` : ''}>
     ${timed ? `<span class="pt">${esc(t || '')}</span>` : ''}${p.type === 'activity' ? `<button type="button" class="handle" data-drag="it" data-what="p" data-day="${esc(i)}" data-idx="${esc(pi)}" aria-label="Move ${esc(p.name)}: drag, or use arrow keys">${I('grip')}</button>` : '<span></span>'}${badge}
-    <div class="item-main"><div class="item-name">${n != null ? `<span class="cat-ic ${cls}">${I(placeIcon(p),'sm')}</span>` : ''}${p.lat != null ? `<button type="button" class="row-open" data-act="showpin" data-id="${esc(p.id)}" aria-label="Show ${esc(p.name)} on the map">${esc(p.name)}</button>` : esc(p.name)}</div>${sub ? `<div class="item-sub">${esc(sub)}</div>` : ''}
+    <div class="item-main"><div class="item-name">${n != null ? `<span class="cat-ic ${cls}">${I(placeIcon(p),'sm')}</span>` : ''}<span class="nm">${p.lat != null ? `<button type="button" class="row-open" data-act="showpin" data-id="${esc(p.id)}" aria-label="Show ${esc(p.name)} on the map">${esc(p.name)}</button>` : esc(p.name)}</span>${marks ? wentBtns(p.went, `data-id="${esc(p.id)}"`, p.name) : ''}</div>${sub ? `<div class="item-sub">${esc(sub)}</div>` : ''}
       ${p.note && !editing ? `<div class="item-note notes">${noteHTML(p.note)}</div>` : ''}
       ${noPin ? `<div class="nomap">${I('alert','sm')}Not on the map yet. <button type="button" class="link" data-act="pick" data-id="${esc(p.id)}">Drop a pin</button></div>` : ''}${edit}</div>
-    <span class="item-acts">${editing ? '' : `<button type="button" class="iconbtn" data-act="edititem" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">${I('pen')}</button>`}<button type="button" class="iconbtn" data-act="delplace" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${I('x')}</button></span></li>`;
+    <span class="item-acts">${editing ? '' : `<button type="button" class="iconbtn" data-act="edititem" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.name)}">${I('pen')}</button>`}<button type="button" class="iconbtn" data-act="delplace" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${I('trash')}</button></span></li>`;
 }
 function stepHTML(e, i){
   const k = e.k; const s = T().days[i].logistics[k]; const sk = 'activity';
@@ -2453,8 +2490,9 @@ function stepHTML(e, i){
   if(S.editTime === k) return `<li class="item timed step editing" data-drag-item="s:${esc(i)}:${esc(k)}"><span class="pt">${esc(s.time || '')}</span>${grip}<span class="badge c-${esc(sk)}">${e.n}</span>
     <div class="item-main"><div class="item-name"><span class="cat-ic c-${esc(sk)}">${I(STEPIC[sk],'sm')}</span>${esc(s.desc) || 'New activity'}</div><div class="item-edit"><div class="field" style="max-width:12rem"><label for="tt${esc(k)}">Time</label><input id="tt${esc(k)}" type="time" class="input num" data-in="ttime" data-k="${esc(k)}" value="${esc(s.time || '')}"></div>
     <div class="field"><label for="td${esc(k)}">What happens</label><textarea id="td${esc(k)}" class="input" rows="2" data-in="tdesc" data-k="${esc(k)}" placeholder="Grab to the airport, meet the driver in the lobby">${esc(s.desc)}</textarea></div>${noteEditor('tn' + k, `data-in="tnote" data-k="${esc(k)}"`, s.note, 'Notes', 'Booking number, meeting point, what to bring')}${moveSelect(`ms${esc(i)}-${esc(k)}`, `data-in="movestep" data-k="${esc(k)}"`, i)}<div><button type="button" class="btn" data-act="donetime">Done</button></div></div></div><span class="item-acts"></span></li>`;
-  return `<li class="item timed step" data-drag-item="s:${esc(i)}:${esc(k)}"><span class="pt">${esc(s.time || '')}</span>${grip}<span class="badge c-${esc(sk)}">${e.n}</span><div class="item-main"><div class="item-name"><span class="cat-ic c-${esc(sk)}">${I(STEPIC[sk],'sm')}</span>${esc(s.desc) || '<span class="sub">No description</span>'}</div>${s.note ? `<div class="item-note notes">${noteHTML(s.note)}</div>` : ''}</div>
-    <span class="item-acts"><button type="button" class="iconbtn" data-act="edittime" data-k="${esc(k)}" aria-label="Edit ${esc(s.desc || 'this activity')}">${I('pen')}</button><button type="button" class="iconbtn" data-act="deltime" data-k="${esc(k)}" aria-label="Remove ${esc(s.desc || 'this activity')}">${I('x')}</button></span></li>`;
+  const marks = dayMarkable(T().days[i]);
+  return `<li class="item timed step${marks ? ' marks' : ''}${marks && s.went === 'no' ? ' skipped' : ''}" data-drag-item="s:${esc(i)}:${esc(k)}"><span class="pt">${esc(s.time || '')}</span>${grip}<span class="badge c-${esc(sk)}">${e.n}</span><div class="item-main"><div class="item-name"><span class="cat-ic c-${esc(sk)}">${I(STEPIC[sk],'sm')}</span><span class="nm">${esc(s.desc) || '<span class="sub">No description</span>'}</span>${marks ? wentBtns(s.went, `data-day="${esc(i)}" data-k="${esc(k)}"`, s.desc || 'this activity') : ''}</div>${s.note ? `<div class="item-note notes">${noteHTML(s.note)}</div>` : ''}</div>
+    <span class="item-acts"><button type="button" class="iconbtn" data-act="edittime" data-k="${esc(k)}" aria-label="Edit ${esc(s.desc || 'this activity')}">${I('pen')}</button><button type="button" class="iconbtn" data-act="deltime" data-k="${esc(k)}" aria-label="Remove ${esc(s.desc || 'this activity')}">${I('trash')}</button></span></li>`;
 }
 // The trip map with its controls. Itinerary shows it beside the day; Overview shows it above the days.
 // Either can go full screen.
@@ -2785,7 +2823,7 @@ function scrPostcards(){
   const tabs = ds.map((dt, j) => tab(dt, 'Day ' + (j + 1))).join('') + others.map(dt => tab(dt, 'Other day')).join('');
   const picks = (act, list, on, label, hint) => `<div class="pc-row"><span>${esc(label)}${hint ? ' · ' + esc(hint) : ''}</span><div class="pc-picks" role="group" aria-label="${esc(label)}">${list.map(([k, l]) => `<button type="button" class="pc-pick" data-act="${esc(act)}" data-k="${esc(k)}" aria-pressed="${on.includes(k)}">${I(({ pcsky:'w-', pctemp:'t-', pcmood:'m-' })[act] + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
   const sum = pcSummary(t, date);
-  const stops = sum.stops.length ? `<ul class="pc-stops">${sum.stops.map(x => `<li class="k-${esc(x.kind)}"><span>${esc(x.time)}</span><span class="pc-d"></span><span>${esc(x.name)}</span></li>`).join('')}</ul>` : `<p class="empty">Nothing in the Itinerary for this day.</p>`;
+  const stops = sum.stops.length ? `<ul class="pc-stops">${sum.stops.map(x => { const mk = x.markable && dayMarkable({ date }); return `<li class="k-${esc(x.kind)}${mk && x.went === 'no' ? ' skipped' : ''}"><span>${esc(x.time)}</span><span class="pc-d"></span><span>${esc(x.name)}</span>${mk ? wentBtns(x.went, x.ref.id !== undefined ? `data-id="${esc(x.ref.id)}"` : `data-day="${esc(x.ref.day)}" data-k="${esc(x.ref.k)}"`, x.name || 'this activity', 'sm') : ''}</li>`; }).join('')}</ul>` : `<p class="empty">Nothing in the Itinerary for this day.</p>`;
   const spend = sum.total > 0 || sum.top.length || sum.missing
     ? `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`
     : `<p class="empty">Nothing in Budget for this day.</p>`;
@@ -3508,6 +3546,18 @@ document.addEventListener('click', e => {
       }
       f.d.places.splice(f.i, 1); if(S.mapPopup === f.p.id) S.mapPopup = S.mapFocus = null; changed(); undoToast(`Removed ${f.p.name}`, () => { f.d.places.splice(f.i, 0, f.p); changed(); }); } break;
     case 'undo': { const fn = S.undo; S.undo = null; document.querySelector('.toast')?.remove(); if(fn){ fn(); announce('Restored'); } } break;
+    case 'went': {
+      // Tap a mark to set it, tap the filled one to clear it. Only sights, food and activities on a day that is today or earlier.
+      const v = el.dataset.v; if(!WENT.includes(v)) return;
+      let obj = null, day = null;
+      if(el.dataset.id !== undefined){ const f = findPlace(el.dataset.id); if(f && f.p.type === 'activity'){ obj = f.p; day = f.d; } }
+      else { const dd = t.days[+el.dataset.day]; if(dd && Number.isInteger(+el.dataset.k)) obj = dd.logistics[+el.dataset.k] || null; day = dd; }
+      if(!obj || !dayMarkable(day)) return;
+      if(obj.went === v) delete obj.went; else obj.went = v;
+      changed(); render();
+      const sel = el.dataset.id !== undefined ? `[data-id="${CSS.escape(el.dataset.id)}"]` : `[data-day="${CSS.escape(el.dataset.day)}"][data-k="${CSS.escape(el.dataset.k)}"]`;
+      document.querySelector(`.went-b[data-act="went"][data-v="${v}"]${sel}`)?.focus();
+    } return;
     case 'edittime': S.editTime = +el.dataset.k; S.editItem = null; break;
     case 'donetime': S.editTime = null; break;
     case 'deltime': { const dd = t.days[S.day]; const k = +el.dataset.k; const [x] = dd.logistics.splice(k, 1); S.editTime = null; changed(); undoToast(`Removed ${x.desc || 'the activity'}`, () => { dd.logistics.splice(k, 0, x); changed(); }); } break;
@@ -3646,8 +3696,8 @@ document.addEventListener('change', e => {
     case 'mofrom': trip.start = t.value; changed(); break;
     case 'moto': trip.end = t.value; changed(); break;
     case 'findplace': S.mapFocus = t.value || null; S.mapPopup = t.value || null; render(); break;
-    case 'movestep': { const from = trip.days[S.day]; const [x] = from.logistics.splice(+t.dataset.k, 1); trip.days[+t.value].logistics.push(x); S.editTime = null; changed(); announce(`Moved ${x.desc || 'the activity'} to Day ${+t.value + 1}`); render(); } break;
-    case 'moveto': { const f = findPlace(t.dataset.id); const to = +t.value; f.d.places.splice(f.i, 1); trip.days[to].places.push(f.p); S.editItem = null; changed(); announce(`Moved ${f.p.name} to Day ${to + 1}`); render(); } break;
+    case 'movestep': { const from = trip.days[S.day]; const [x] = from.logistics.splice(+t.dataset.k, 1); if(+t.value !== S.day) delete x.went; trip.days[+t.value].logistics.push(x); S.editTime = null; changed(); announce(`Moved ${x.desc || 'the activity'} to Day ${+t.value + 1}`); render(); } break;
+    case 'moveto': { const f = findPlace(t.dataset.id); const to = +t.value; f.d.places.splice(f.i, 1); if(trip.days[to] !== f.d) delete f.p.went; trip.days[to].places.push(f.p); S.editItem = null; changed(); announce(`Moved ${f.p.name} to Day ${to + 1}`); render(); } break;
   }
 });
 document.addEventListener('keydown', e => {
@@ -3692,7 +3742,7 @@ const rowObj = (t, what, day, idx) => { const dd = t.days[day]; return dd ? (wha
 // Drag or arrow keys: moves a place or a step to another spot in the plan, on the same day or another.
 function moveInPlan(what, fromDay, fromIdx, toDay, target, before){
   const t = T(); const key = what === 's' ? 'logistics' : 'places'; const obj = rowObj(t, what, fromDay, fromIdx); if(!obj || obj === target) return;
-  if(toDay !== fromDay){ t.days[fromDay][key].splice(fromIdx, 1); t.days[toDay][key].push(obj); }
+  if(toDay !== fromDay){ t.days[fromDay][key].splice(fromIdx, 1); t.days[toDay][key].push(obj); delete obj.went; } // a mark belongs to the day it was made on
   const timed = what === 's' ? !!obj.time : !!obj.time;
   if(!timed) placeInPlan(t.days[toDay], obj, target, before);
   else if(toDay !== fromDay) delete obj.o; // on its new day a row with a time goes in by its time
@@ -3703,7 +3753,7 @@ function moveInPlan(what, fromDay, fromIdx, toDay, target, before){
 }
 function moveItem(what, fromDay, fromIdx, toDay, toIdx){
   const t = T(); const key = what === 's' ? 'logistics' : 'places';
-  const src = t.days[fromDay][key]; const [x] = src.splice(fromIdx, 1); const dst = t.days[toDay][key];
+  const src = t.days[fromDay][key]; const [x] = src.splice(fromIdx, 1); if(fromDay !== toDay) delete x.went; const dst = t.days[toDay][key];
   let at = toIdx == null ? dst.length : toIdx; if(fromDay === toDay && fromIdx < at) at -= 1;
   dst.splice(Math.max(0, Math.min(at, dst.length)), 0, x);
   const name = what === 's' ? (x.desc || 'the activity') : x.name;
