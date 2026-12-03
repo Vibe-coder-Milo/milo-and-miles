@@ -368,6 +368,13 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 /* the pair sits on the name line: right of the name when there's room, wrapping below it when not */
 .item-name > .went { margin-left: auto; margin-block: -8px; }
 .item-name .went-b .ic { color: inherit; }
+/* Overview "Day by day": a quiet mark after the name */
+.ov-went { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle; }
+.ov-went .ic { width: 16px; height: 16px; }
+.ov-went.yes { color: var(--color-accent); }
+.ov-went.no { color: var(--color-error); }
+.ovrow.skipped .nm { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); }
+.ovrow.skipped .badge { opacity: .45; }
 /* Postcards "Where you went" */
 .pc-stops > li:has(.went) { grid-template-columns: 3.5rem 10px minmax(0, 1fr) auto; padding-block: 0; }
 .pc-stops > li > .went { min-width: 0; color: inherit; }

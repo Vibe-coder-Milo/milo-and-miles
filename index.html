@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-8bkgYRnB7+atuGig5y4wHbyXq5un3/8dKUpyYv9z0VE=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-8jloUMmCp2CnjUvLgyh8IOGgS2P1WlZLlae+d4MauZY=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -1028,6 +1028,13 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 /* the pair sits on the name line: right of the name when there's room, wrapping below it when not */
 .item-name > .went { margin-left: auto; margin-block: -8px; }
 .item-name .went-b .ic { color: inherit; }
+/* Overview "Day by day": a quiet mark after the name */
+.ov-went { display: inline-flex; align-items: center; margin-left: 6px; vertical-align: middle; }
+.ov-went .ic { width: 16px; height: 16px; }
+.ov-went.yes { color: var(--color-accent); }
+.ov-went.no { color: var(--color-error); }
+.ovrow.skipped .nm { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); }
+.ovrow.skipped .badge { opacity: .45; }
 /* Postcards "Where you went" */
 .pc-stops > li:has(.went) { grid-template-columns: 3.5rem 10px minmax(0, 1fr) auto; padding-block: 0; }
 .pc-stops > li > .went { min-width: 0; color: inherit; }
@@ -2432,10 +2439,14 @@ function scrOverview(){
   const days = t.days.map((d, i) => {
     const hotels = [...new Set(d.places.filter(p => p.type === 'hotel').map(p => p.name))];
     const plan = planOf(d);
+    const mk = dayMarkable(d);
+    // Went / skipped mark on a row (only on a markable day): a small icon after the name, and the skipped flag.
+    const ovMark = v => !mk || !v ? '' : v === 'yes' ? `<span class="ov-went yes" role="img" aria-label="Went">${I('check','sm')}</span>` : `<span class="ov-went no" role="img" aria-label="Skipped">${I('x','sm')}</span>`;
+    const ovSkip = v => mk && v === 'no' ? ' skipped' : '';
     const rows = plan.map(e => {
       const grip = (what, idx, name) => `<button type="button" class="handle" data-drag="ov" data-what="${what}" data-day="${esc(i)}" data-idx="${esc(idx)}" aria-label="Move ${esc(name)}: drag, or use arrow keys (up and down within the day, left and right to another day)">${I('grip')}</button>`;
-      if(e.kind === 'place'){ const p = e.p; return `<li class="ovrow" data-row="p:${esc(i)}:${esc(e.pi)}"><span class="pt">${esc(e.t || '')}</span>${grip('p', e.pi, p.name)}<span class="badge c-${p.category}">${e.n}</span><div class="ovtext"><b><span class="cat-ic c-${p.category}">${I(placeIcon(p),'sm')}</span>${esc(p.name)}</b>${p.note ? `<div class="ovnote notes">${noteHTML(p.note)}</div>` : ''}</div></li>`; }
-      if(e.kind === 'step') return `<li class="ovrow" data-row="s:${esc(i)}:${esc(e.k)}"><span class="pt">${esc(e.t || '')}</span>${grip('s', e.k, e.d || 'this activity')}<span class="badge c-${esc(e.sk)}">${e.n}</span><div class="ovtext"><b><span class="cat-ic c-${esc(e.sk)}">${I(STEPIC[e.sk],'sm')}</span>${esc(e.d) || 'No description'}</b>${e.note ? `<div class="ovnote notes">${noteHTML(e.note)}</div>` : ''}</div></li>`;
+      if(e.kind === 'place'){ const p = e.p; return `<li class="ovrow${ovSkip(p.went)}" data-row="p:${esc(i)}:${esc(e.pi)}"><span class="pt">${esc(e.t || '')}</span>${grip('p', e.pi, p.name)}<span class="badge c-${p.category}">${e.n}</span><div class="ovtext"><b><span class="cat-ic c-${p.category}">${I(placeIcon(p),'sm')}</span><span class="nm">${esc(p.name)}</span>${ovMark(p.went)}</b>${p.note ? `<div class="ovnote notes">${noteHTML(p.note)}</div>` : ''}</div></li>`; }
+      if(e.kind === 'step') return `<li class="ovrow${ovSkip(d.logistics[e.k].went)}" data-row="s:${esc(i)}:${esc(e.k)}"><span class="pt">${esc(e.t || '')}</span>${grip('s', e.k, e.d || 'this activity')}<span class="badge c-${esc(e.sk)}">${e.n}</span><div class="ovtext"><b><span class="cat-ic c-${esc(e.sk)}">${I(STEPIC[e.sk],'sm')}</span><span class="nm">${esc(e.d) || 'No description'}</span>${ovMark(d.logistics[e.k].went)}</b>${e.note ? `<div class="ovnote notes">${noteHTML(e.note)}</div>` : ''}</div></li>`;
       const fp = e.p; const lands = e.t && e.t === fp.arriveTime && fp.arriveTime !== fp.departTime;
       return `<li class="ovrow" data-row="f:${esc(i)}:${esc(e.pi)}"><span class="pt">${esc(e.t || '')}</span><span></span><span class="badge c-air">${e.n}</span><div class="ovtext"><b><span class="cat-ic c-air">${I('plane','sm')}</span>${esc(fp.name)}</b><span class="ovnote">${e.t ? `${lands ? 'Lands' : 'Departs'} ${esc(e.t)}` : 'Times not set'}${fp.note ? '. ' + esc(fp.note) : ''}</span></div></li>`;
     }).join('');
@@ -2853,7 +2864,7 @@ function pcPrintHTML(t){
   const pages = rows.map(([date, tag], i) => {
     const e = pcEntry(t, date), sum = pcSummary(t, date), d = t.days.find(x => x.date === date);
     const stamp = [(e.sky || []).map(k => lab(PC_SKY, k)).filter(Boolean).join(', '), lab(PC_TEMP, e.temp), lab(PC_MOOD, e.mood) ? lab(PC_MOOD, e.mood) + ' day' : ''].filter(Boolean).join(' · ');
-    const stops = sum.stops.length ? `<div class="pc-col"><span class="pc-k">Where we went</span>${sum.stops.map(x => `<div class="pc-li"><span>${esc(x.name)}</span><span>${esc(x.kind === 'hotel' ? 'Night' : x.time)}</span></div>`).join('')}</div>` : '';
+    const stops = sum.stops.length ? `<div class="pc-col"><span class="pc-k">Where we went</span>${sum.stops.filter(x => x.went !== 'no').map(x => `<div class="pc-li"><span>${esc(x.name)}</span><span>${esc(x.kind === 'hotel' ? 'Night' : x.time)}</span></div>`).join('')}</div>` : '';
     const spend = sum.total > 0 || sum.top.length || sum.missing ? `<div class="pc-col"><span class="pc-k">What we spent · ${fmt(t.baseCurrency, sum.total)}</span>${sum.top.map(x => `<div class="pc-li"><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></div>`).join('')}${sum.more && sum.more.count ? `<div class="pc-li pc-more"><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></div>` : ''}${sum.missing ? `<p class="pc-note">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until an exchange rate is added.</p>` : ''}</div>` : '';
     return `<article class="pc-page"><header class="pc-head"><span class="pc-k">${esc(tripLabel(t))} · Postcards</span><span class="pc-k">${esc(tag)}</span></header>
       <div class="pc-title"><h1>${esc(d && d.city ? d.city : dLong(date))}</h1>${d && d.city ? `<p>${dLong(date)}</p>` : ''}</div>
@@ -3019,7 +3030,7 @@ function leafletAdapter(el, opts){
     setView: (lat, lon, z) => map.setView([lat, lon], z),
     fit: (pts, maxZoom) => map.fitBounds(L.latLngBounds(pts), { padding:[40, 40], maxZoom }),
     clear: () => layer.clearLayers(),
-    pin: (lat, lon, o) => { const w = o.w || o.size; L.marker([lat, lon], { icon:L.divIcon({ className:'lpin-wrap', html:o.html, iconSize:[w, o.size], iconAnchor:[o.ax ?? w / 2, o.ay ?? o.size / 2] }), title:o.title, alt:o.title, keyboard:true, riseOnHover:true, zIndexOffset:o.z || 0 }).on('click', o.onClick).addTo(layer); },
+    pin: (lat, lon, o) => { const w = o.w || o.size; L.marker([lat, lon], { icon:L.divIcon({ className:'lpin-wrap', html:o.html, iconSize:[w, o.size], iconAnchor:[o.ax ?? w / 2, o.ay ?? o.size / 2] }), title:o.title, alt:o.title, keyboard:true, riseOnHover:true, zIndexOffset:o.z || 0, opacity:o.faded ? 0.35 : 1 }).on('click', o.onClick).addTo(layer); },
     line: (pts, o = {}) => L.polyline(pts, { className:o.cls || 'lroute', weight:o.weight || 2, dashArray:o.dashed ? '5 6' : null, interactive:false }).addTo(layer),
     onClick: cb => map.on('click', ev => cb(ev.latlng.lat, ev.latlng.lng)),
     onZoom: cb => map.on('zoomend', cb),
@@ -3087,7 +3098,7 @@ function googleAdapter(el, g, opts){
     onAdd(){
       const o = this.o; const d = this.d = document.createElement('div');
       d.className = 'gmap-pin'; d.innerHTML = o.html; d.title = o.title; d.tabIndex = 0; d.setAttribute('role', 'button'); d.setAttribute('aria-label', o.title);
-      d.style.width = (o.w || o.size) + 'px'; d.style.height = o.size + 'px'; d.style.zIndex = String(100 + (o.z || 0));
+      d.style.width = (o.w || o.size) + 'px'; d.style.height = o.size + 'px'; d.style.zIndex = String(100 + (o.z || 0)); if(o.faded) d.style.opacity = '0.35';
       const go = e => { e.stopPropagation(); o.onClick(); };
       d.addEventListener('click', go); d.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(e); } });
       g.OverlayView.preventMapHitsAndGesturesFrom(d);
@@ -3175,7 +3186,7 @@ function drawMarkers(){
   const marks = []; let route = []; const all = [];
   const popup = id => () => { if(S.picking) return; S.mapPopup = id; render(); };
   const on = id => focus === id || S.mapPopup === id ? 'focus' : '';
-  const stopPin = p => ({ lat:p.lat, lon:p.lon, html:`<span class="lpin ${on(p.id)}">${nums[p.id] || ''}</span>`, size:28, w:String(nums[p.id] || '').length > 2 ? 34 : 28, title:`${nums[p.id]}. ${p.name}`, z:100, onClick:popup(p.id) });
+  const stopPin = (p, d) => ({ lat:p.lat, lon:p.lon, html:`<span class="lpin ${on(p.id)}">${nums[p.id] || ''}</span>`, size:28, w:String(nums[p.id] || '').length > 2 ? 34 : 28, title:`${nums[p.id]}. ${p.name}`, faded:p.type === 'activity' && p.went === 'no' && dayMarkable(d), z:100, onClick:popup(p.id) });
   const hotelPin = p => ({ lat:p.lat, lon:p.lon, html:`<span class="lpin hotel ${on(p.id)}">H</span>`, size:24, title:'Hotel: ' + p.name, z:0, onClick:popup(p.id) });
   let shown = null;
   if(filter === 'all'){
@@ -3201,18 +3212,18 @@ function drawMarkers(){
       t.days.forEach(d => d.places.forEach(p => {
         if(p.lat == null || p.type === 'flight') return;
         if(p.type === 'hotel'){ if(!seen.has(p.name)){ seen.add(p.name); marks.push(hotelPin(p)); } return; }
-        marks.push(stopPin(p));
+        marks.push(stopPin(p, d));
       }));
     }
   } else {
     const d = t.days[filter];
     if(d){
-      d.places.forEach(p => { if(p.lat == null || p.type === 'flight') return; all.push([p.lat, p.lon]); marks.push(p.type === 'hotel' ? hotelPin(p) : stopPin(p)); });
+      d.places.forEach(p => { if(p.lat == null || p.type === 'flight') return; all.push([p.lat, p.lon]); marks.push(p.type === 'hotel' ? hotelPin(p) : stopPin(p, d)); });
       planOf(d).forEach(e => { if(e.kind === 'place' && e.p.lat != null) route.push([e.p.lat, e.p.lon]); });
     }
   }
   document.querySelectorAll('[data-act="tripshow"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === shown)));
-  const sig = JSON.stringify([marks.map(m => [m.lat, m.lon, m.html, m.title]), route, isDark()]);
+  const sig = JSON.stringify([marks.map(m => [m.lat, m.lon, m.html, m.title, !!m.faded]), route, isDark()]);
   if(sig !== MAP.sig){
     MAP.sig = sig; MAP.clear();
     if(route.length > 1) MAP.line(route, { dashed:true });

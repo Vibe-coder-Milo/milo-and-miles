@@ -30,7 +30,7 @@ function leafletAdapter(el, opts){
     setView: (lat, lon, z) => map.setView([lat, lon], z),
     fit: (pts, maxZoom) => map.fitBounds(L.latLngBounds(pts), { padding:[40, 40], maxZoom }),
     clear: () => layer.clearLayers(),
-    pin: (lat, lon, o) => { const w = o.w || o.size; L.marker([lat, lon], { icon:L.divIcon({ className:'lpin-wrap', html:o.html, iconSize:[w, o.size], iconAnchor:[o.ax ?? w / 2, o.ay ?? o.size / 2] }), title:o.title, alt:o.title, keyboard:true, riseOnHover:true, zIndexOffset:o.z || 0 }).on('click', o.onClick).addTo(layer); },
+    pin: (lat, lon, o) => { const w = o.w || o.size; L.marker([lat, lon], { icon:L.divIcon({ className:'lpin-wrap', html:o.html, iconSize:[w, o.size], iconAnchor:[o.ax ?? w / 2, o.ay ?? o.size / 2] }), title:o.title, alt:o.title, keyboard:true, riseOnHover:true, zIndexOffset:o.z || 0, opacity:o.faded ? 0.35 : 1 }).on('click', o.onClick).addTo(layer); },
     line: (pts, o = {}) => L.polyline(pts, { className:o.cls || 'lroute', weight:o.weight || 2, dashArray:o.dashed ? '5 6' : null, interactive:false }).addTo(layer),
     onClick: cb => map.on('click', ev => cb(ev.latlng.lat, ev.latlng.lng)),
     onZoom: cb => map.on('zoomend', cb),
@@ -98,7 +98,7 @@ function googleAdapter(el, g, opts){
     onAdd(){
       const o = this.o; const d = this.d = document.createElement('div');
       d.className = 'gmap-pin'; d.innerHTML = o.html; d.title = o.title; d.tabIndex = 0; d.setAttribute('role', 'button'); d.setAttribute('aria-label', o.title);
-      d.style.width = (o.w || o.size) + 'px'; d.style.height = o.size + 'px'; d.style.zIndex = String(100 + (o.z || 0));
+      d.style.width = (o.w || o.size) + 'px'; d.style.height = o.size + 'px'; d.style.zIndex = String(100 + (o.z || 0)); if(o.faded) d.style.opacity = '0.35';
       const go = e => { e.stopPropagation(); o.onClick(); };
       d.addEventListener('click', go); d.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(e); } });
       g.OverlayView.preventMapHitsAndGesturesFrom(d);
@@ -186,7 +186,7 @@ function drawMarkers(){
   const marks = []; let route = []; const all = [];
   const popup = id => () => { if(S.picking) return; S.mapPopup = id; render(); };
   const on = id => focus === id || S.mapPopup === id ? 'focus' : '';
-  const stopPin = p => ({ lat:p.lat, lon:p.lon, html:`<span class="lpin ${on(p.id)}">${nums[p.id] || ''}</span>`, size:28, w:String(nums[p.id] || '').length > 2 ? 34 : 28, title:`${nums[p.id]}. ${p.name}`, z:100, onClick:popup(p.id) });
+  const stopPin = (p, d) => ({ lat:p.lat, lon:p.lon, html:`<span class="lpin ${on(p.id)}">${nums[p.id] || ''}</span>`, size:28, w:String(nums[p.id] || '').length > 2 ? 34 : 28, title:`${nums[p.id]}. ${p.name}`, faded:p.type === 'activity' && p.went === 'no' && dayMarkable(d), z:100, onClick:popup(p.id) });
   const hotelPin = p => ({ lat:p.lat, lon:p.lon, html:`<span class="lpin hotel ${on(p.id)}">H</span>`, size:24, title:'Hotel: ' + p.name, z:0, onClick:popup(p.id) });
   let shown = null;
   if(filter === 'all'){
@@ -212,18 +212,18 @@ function drawMarkers(){
       t.days.forEach(d => d.places.forEach(p => {
         if(p.lat == null || p.type === 'flight') return;
         if(p.type === 'hotel'){ if(!seen.has(p.name)){ seen.add(p.name); marks.push(hotelPin(p)); } return; }
-        marks.push(stopPin(p));
+        marks.push(stopPin(p, d));
       }));
     }
   } else {
     const d = t.days[filter];
     if(d){
-      d.places.forEach(p => { if(p.lat == null || p.type === 'flight') return; all.push([p.lat, p.lon]); marks.push(p.type === 'hotel' ? hotelPin(p) : stopPin(p)); });
+      d.places.forEach(p => { if(p.lat == null || p.type === 'flight') return; all.push([p.lat, p.lon]); marks.push(p.type === 'hotel' ? hotelPin(p) : stopPin(p, d)); });
       planOf(d).forEach(e => { if(e.kind === 'place' && e.p.lat != null) route.push([e.p.lat, e.p.lon]); });
     }
   }
   document.querySelectorAll('[data-act="tripshow"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === shown)));
-  const sig = JSON.stringify([marks.map(m => [m.lat, m.lon, m.html, m.title]), route, isDark()]);
+  const sig = JSON.stringify([marks.map(m => [m.lat, m.lon, m.html, m.title, !!m.faded]), route, isDark()]);
   if(sig !== MAP.sig){
     MAP.sig = sig; MAP.clear();
     if(route.length > 1) MAP.line(route, { dashed:true });
