@@ -493,7 +493,8 @@ function pcPick(t){
   return ds[0];
 }
 function pcSavedHTML(e){
-  let tm = ''; if(e && e.at){ const d = new Date(e.at); if(!isNaN(d)) tm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  // "3 Dec, 14:05"; the year is added when it isn't this year.
+  let tm = ''; if(e && e.at){ const d = new Date(e.at); if(!isNaN(d)){ const iso = isoLocal(d); tm = `${dShort(iso)}${year(iso) === year(isoLocal(today())) ? '' : ' ' + year(iso)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } }
   return tm ? `${I('check','sm')}Saved · last edited ${esc(tm)}` : '';
 }
 function scrPostcards(){
