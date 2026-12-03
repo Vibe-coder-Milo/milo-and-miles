@@ -540,7 +540,8 @@ function pcPrintHTML(t){
   const pages = rows.map(([date, tag], i) => {
     const e = pcEntry(t, date), sum = pcSummary(t, date), d = t.days.find(x => x.date === date);
     const stamp = [(e.sky || []).map(k => lab(PC_SKY, k)).filter(Boolean).join(', '), lab(PC_TEMP, e.temp), lab(PC_MOOD, e.mood) ? lab(PC_MOOD, e.mood) + ' day' : ''].filter(Boolean).join(' · ');
-    const stops = sum.stops.length ? `<div class="pc-col"><span class="pc-k">Where we went</span>${sum.stops.filter(x => x.went !== 'no').map(x => `<div class="pc-li"><span>${esc(x.name)}</span><span>${esc(x.kind === 'hotel' ? 'Night' : x.time)}</span></div>`).join('')}</div>` : '';
+    const went = sum.stops.filter(x => x.went !== 'no');
+    const stops = went.length ? `<div class="pc-col"><span class="pc-k">Where we went</span>${went.map(x => `<div class="pc-li"><span>${esc(x.name)}</span><span>${esc(x.kind === 'hotel' ? 'Night' : x.time)}</span></div>`).join('')}</div>` : '';
     const spend = sum.total > 0 || sum.top.length || sum.missing ? `<div class="pc-col"><span class="pc-k">What we spent · ${fmt(t.baseCurrency, sum.total)}</span>${sum.top.map(x => `<div class="pc-li"><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></div>`).join('')}${sum.more && sum.more.count ? `<div class="pc-li pc-more"><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></div>` : ''}${sum.missing ? `<p class="pc-note">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until an exchange rate is added.</p>` : ''}</div>` : '';
     return `<article class="pc-page"><header class="pc-head"><span class="pc-k">${esc(tripLabel(t))} · Postcards</span><span class="pc-k">${esc(tag)}</span></header>
       <div class="pc-title"><h1>${esc(d && d.city ? d.city : dLong(date))}</h1>${d && d.city ? `<p>${dLong(date)}</p>` : ''}</div>
