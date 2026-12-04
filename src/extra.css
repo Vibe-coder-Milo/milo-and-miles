@@ -274,7 +274,8 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 
 /* day tabs: a dot on written days, a dashed, faded tab on days not yet written */
 .daytab .pc-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-now); }
-.daytab.pc-unwritten { opacity: 0.6; border: 1px dashed var(--color-edge); background: transparent; }
+/* Days without a postcard are just quieter; written days carry a dot. */
+.daytab.pc-unwritten:not([aria-current="true"]) { opacity: 0.7; }
 /*@light*/
 :light .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
 /*@end*/
@@ -409,3 +410,14 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 /* Currencies: the two pickers stack in the narrow left card, and Currency gets more room beside the amounts. */
 @media (min-width: 64.01rem) { .bud-curs { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 40.01rem) { .grid3.amt { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.5fr); align-items: end; } }
+
+/* ===== UI review fixes ===== */
+/* Trip title: a long name ends in … instead of being cut mid-word. */
+.titleinput { text-overflow: ellipsis; }
+/* Home on a phone: long trip names wrap instead of being cut off. */
+@media (max-width: 40rem) { .trips .row-open { white-space: normal; overflow: visible; overflow-wrap: anywhere; } }
+/* Edit day: Delete sits apart from the two move buttons (at the right when there's room, on its own row when not). */
+.dayactions { justify-content: space-between; gap: var(--space-sm); }
+.daymoves { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+/* Touch: trip and place names are 32px tall; give them a 44px tap area without changing the layout. */
+@media (pointer: coarse) { .row-open { position: relative; } .row-open::before { content: ""; position: absolute; inset: -6px -4px; } }

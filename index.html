@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-T7T7D+Z7A7yZJ9oWsKjb8EFzgBg2CPPaG4aeamllBVs=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-qrIPlyDJgMSoCSeo+5w0/uTltr3Qkr12D6bi/bWBNCg=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -929,7 +929,8 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 
 /* day tabs: a dot on written days, a dashed, faded tab on days not yet written */
 .daytab .pc-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-now); }
-.daytab.pc-unwritten { opacity: 0.6; border: 1px dashed var(--color-edge); background: transparent; }
+/* Days without a postcard are just quieter; written days carry a dot. */
+.daytab.pc-unwritten:not([aria-current="true"]) { opacity: 0.7; }
 @media not all and (prefers-color-scheme: dark) {
 :root:not([data-theme="dark"]) .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
 }
@@ -1065,6 +1066,17 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 /* Currencies: the two pickers stack in the narrow left card, and Currency gets more room beside the amounts. */
 @media (min-width: 64.01rem) { .bud-curs { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 40.01rem) { .grid3.amt { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.5fr); align-items: end; } }
+
+/* ===== UI review fixes ===== */
+/* Trip title: a long name ends in … instead of being cut mid-word. */
+.titleinput { text-overflow: ellipsis; }
+/* Home on a phone: long trip names wrap instead of being cut off. */
+@media (max-width: 40rem) { .trips .row-open { white-space: normal; overflow: visible; overflow-wrap: anywhere; } }
+/* Edit day: Delete sits apart from the two move buttons (at the right when there's room, on its own row when not). */
+.dayactions { justify-content: space-between; gap: var(--space-sm); }
+.daymoves { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+/* Touch: trip and place names are 32px tall; give them a 44px tap area without changing the layout. */
+@media (pointer: coarse) { .row-open { position: relative; } .row-open::before { content: ""; position: absolute; inset: -6px -4px; } }
 </style>
 </head>
 <body>
@@ -2385,14 +2397,16 @@ function scrHome(){
   const band = now
     ? `<section class="todayband" aria-label="Today"><div class="nt"><p>Day ${now.i + 1}${now.t.days[now.i].city ? ' in ' + esc(now.t.days[now.i].city) : ''}</p><span>${esc(tripLabel(now.t))}, ${dLong(now.t.days[now.i].date)}</span></div><button type="button" class="btn btn--primary" data-act="gotoday">Open today's plan</button></section>`
     : next ? `<section class="todayband" aria-label="Next trip"><div class="nt"><p>${esc(tripLabel(next))} starts ${startsIn(daysUntil(tripStart(next)))}</p><span>${dLong(tripStart(next))}${tripCities(next).length ? '. ' + tripCities(next).map(esc).join(', ') : ''}</span></div><button type="button" class="btn btn--primary" data-act="opentrip" data-id="${esc(next.id)}">Open trip</button></section>` : '';
-  const sorted = trips.slice().sort((a, b) => (tripStart(b) || '9999').localeCompare(tripStart(a) || '9999'));
+  // The trip you're on comes first, then newest first.
+  const isLive = t => !!(now && now.t === t);
+  const sorted = trips.slice().sort((a, b) => (isLive(b) - isLive(a)) || (tripStart(b) || '9999').localeCompare(tripStart(a) || '9999'));
   const rows = sorted.map(t => {
     const st = tripStart(t), en = tripEnd(t);
     const live = now && now.t === t; const up = isUpcoming(t); const done = isPast(t);
     const status = live ? 'Travelling now' : up ? `Starts ${startsIn(daysUntil(st))}` : done ? (t.kind === 'maponly' ? 'Map-only' : `${I('check','sm')}Done`) : okDate(st) ? 'Travelling now' : 'Being planned';
     const len = tripLen(t);
     return `<tr><td><button type="button" class="row-open" data-act="opentrip" data-id="${esc(t.id)}">${esc(tripLabel(t))}</button></td><td class="num">${range(st, en)}${len ? `<br><span class="sub">${len} ${len === 1 ? 'day' : 'days'}</span>` : ''}</td><td>${tripCities(t).map(esc).join(', ') || '<span class="sub">No towns yet</span>'}</td><td><span class="status ${done ? 'done' : 'now'}">${status}</span></td>
-      <td><button type="button" class="iconbtn" data-act="askdeltrip" data-id="${esc(t.id)}" aria-label="Delete ${esc(tripLabel(t))}">${I('x')}</button></td></tr>`;
+      <td><button type="button" class="iconbtn" data-act="askdeltrip" data-id="${esc(t.id)}" aria-label="Delete ${esc(tripLabel(t))}">${I('trash')}</button></td></tr>`;
   }).join('');
   return `<div class="screen">${syncBanner()}${band}
     <section class="worldfig box" aria-labelledby="h-world"><h1 id="h-world">Where you've been</h1>
@@ -2452,8 +2466,8 @@ function pcCard(t){
   const target = dates.includes(now) ? now : (unwritten || dates[0]);
   const label = target === now ? "Write today's postcard" : (pcHasContent(pcEntry(t, target)) ? 'Open a postcard' : 'Write a postcard');
   return `<section class="box pc-card" aria-labelledby="h-pc">
-      <div class="sechead"><h2 id="h-pc">${I('postcard')}Postcards</h2><p class="sub">${esc(written)} of ${esc(total)} days</p></div>
-      <div class="pc-dots" aria-hidden="true">${dots}</div>
+      <div class="sechead"><h2 id="h-pc">${I('postcard')}Postcards</h2><p class="sub">${esc(written)} of ${esc(total)} ${total === 1 ? 'day' : 'days'} written</p></div>
+      ${written ? `<div class="pc-dots" aria-hidden="true">${dots}</div>` : ''}
       ${latestHTML}
       <div class="pc-card-acts"><button type="button" class="btn btn--primary" data-act="pcopen" data-date="${esc(target)}">${I('pen','sm')}${label}</button>${latest ? `<button type="button" class="link" data-act="nav" data-to="postcards">See all postcards</button>` : ''}</div>
     </section>`;
@@ -2704,7 +2718,7 @@ function scrItinerary(){
       <div class="details"><div class="field"><label for="ddate">Date</label><input id="ddate" type="date" class="input" data-in="ddate" value="${esc(d.date)}"></div>
       <div class="field"><label for="dcity">Town</label><input id="dcity" class="input" data-in="dcity" value="${esc(d.city)}" placeholder="For example, Shantou" aria-describedby="dcity-help"><span class="help" id="dcity-help">Helps search find places nearby</span></div></div>
       ${noteEditor('dnotes', 'data-in="dnotes"', d.notes, 'Day note', 'Anything to remember for the whole day')}
-      <div class="dayactions"><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="-1" ${i === 0 ? 'disabled' : ''}>${I('left','sm')}Move day earlier</button><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="1" ${i === t.days.length - 1 ? 'disabled' : ''}>Move day later${I('right','sm')}</button><button type="button" class="btn btn--danger" data-act="askdelday">Delete Day ${i + 1}</button></div></section>`
+      <div class="dayactions"><span class="daymoves"><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="-1" ${i === 0 ? 'disabled' : ''}>${I('left','sm')}Move day earlier</button><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="1" ${i === t.days.length - 1 ? 'disabled' : ''}>Move day later${I('right','sm')}</button></span><button type="button" class="btn btn--danger" data-act="askdelday">Delete Day ${i + 1}</button></div></section>`
     : '';
   return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(true, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
     <div class="it-grid">
@@ -2869,7 +2883,7 @@ function scrPostcards(){
   return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(false, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
     <div class="pc-grid">
       <div class="pc-main">
-        <div class="dayhead"><div><h2 style="font-size:var(--text-display)">${esc(city) || 'Where to?'}</h2><p>${dayIdx > -1 ? `Day ${dayIdx + 1}, ` : 'Other day, '}${dLong(date)}</p><p class="sub">Postcards: ${esc(cnt.written)} of ${esc(cnt.total)} days written</p></div>
+        <div class="dayhead"><div><h2 style="font-size:var(--text-display)">${esc(city) || 'Where to?'}</h2><p>${dayIdx > -1 ? `Day ${dayIdx + 1}, ` : 'Other day, '}${dLong(date)}</p><p class="sub">Postcards: ${esc(cnt.written)} of ${esc(cnt.total)} ${cnt.total === 1 ? 'day' : 'days'} written</p></div>
           <div class="chips"><p class="pc-saved" id="pcsaved" role="status">${pcSavedHTML(e)}</p><button type="button" class="btn btn--quiet" data-act="print">Print postcards</button></div></div>
         <section class="box" aria-labelledby="h-pcq"><div class="sechead"><h3 id="h-pcq">${I('postcard')}How was today?</h3></div>
           <div class="pc-groups">${picks('pcsky', PC_SKY, ee.sky, 'Sky', 'pick up to 2')}${picks('pctemp', PC_TEMP, [ee.temp], 'Temperature')}${picks('pcmood', PC_MOOD, [ee.mood], 'Mood')}</div>
