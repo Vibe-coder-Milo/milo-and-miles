@@ -238,18 +238,14 @@ main { padding-block: var(--space-xl) var(--space-4xl); }
 .row-open { white-space: nowrap; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font-weight: 500; font-size: var(--text-lg); color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-edge); text-underline-offset: 0.2em; min-height: 32px; }
 @media (hover: hover) { .row-open:hover { text-decoration-color: var(--color-accent); } }
 @media (max-width: 40rem) {
-  .trips thead, .ledger thead { display: none; }
-  .trips, .ledger, .trips tbody, .ledger tbody { display: block; min-width: 0; }
+  .trips thead { display: none; }
+  .trips, .trips tbody { display: block; min-width: 0; }
   .trips tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-sm); padding-block: var(--space-md); border-bottom: 1px solid var(--color-rule); }
-  .trips td, .ledger td { display: block; padding: 0; border: 0; text-align: left; }
+  .trips td { display: block; padding: 0; border: 0; text-align: left; }
   .trips td:nth-child(1) { grid-column: 1; } .trips td:nth-child(5) { grid-column: 2; grid-row: 1; }
   .trips td:nth-child(2), .trips td:nth-child(3), .trips td:nth-child(4) { grid-column: 1 / -1; font-size: var(--text-sm); }
   .row-open { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-lg); }
-  .ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-sm); padding-block: var(--space-md); border-bottom: 1px solid var(--color-rule); }
-  .ledger td:nth-child(2) { grid-column: 1; grid-row: 1; } .ledger td:nth-child(4) { grid-column: 2; grid-row: 1; }
-  .ledger td:nth-child(1) { grid-column: 1; grid-row: 2; font-size: var(--text-sm); color: var(--color-muted); } .ledger td:nth-child(5) { grid-column: 2; grid-row: 2; font-size: var(--text-sm); color: var(--color-muted); }
-  .ledger td:nth-child(3) { grid-column: 1 / -1; } .ledger td:nth-child(6) { grid-column: 1 / -1; text-align: left; }
-  .trips td:last-child, .ledger td:last-child { text-align: left; }
+  .trips td:last-child { text-align: left; }
 }
 .status { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-md); color: var(--color-ink-2); white-space: nowrap; }
 .status.done { color: var(--color-muted); }
