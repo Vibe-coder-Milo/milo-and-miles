@@ -49,7 +49,7 @@
   --color-bar: oklch(99.9% 0.002 235);
   --color-now: var(--color-accent);
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   color-scheme: dark;
   --color-paper: oklch(17.5% 0.014 250); --color-paper-2: oklch(25% 0.016 250); --color-paper-3: oklch(31% 0.016 250);
   --color-ink: oklch(96% 0.006 250); --color-ink-2: oklch(87% 0.01 250); --color-muted: oklch(74% 0.014 250);
@@ -67,7 +67,7 @@
   --nextup-bg: var(--color-accent-wash); --nextup-fg: var(--color-ink); --nextup-sub: var(--color-ink-2); --nextup-edge: var(--color-accent);
   --color-bar: oklch(19% 0.015 250);
 } }
-:root[data-theme="dark"] {
+@media screen { :root[data-theme="dark"] {
   color-scheme: dark;
   --color-paper: oklch(17.5% 0.014 250); --color-paper-2: oklch(25% 0.016 250); --color-paper-3: oklch(31% 0.016 250);
   --color-ink: oklch(96% 0.006 250); --color-ink-2: oklch(87% 0.01 250); --color-muted: oklch(74% 0.014 250);
@@ -84,7 +84,7 @@
   --section-shadow: none;
   --nextup-bg: var(--color-accent-wash); --nextup-fg: var(--color-ink); --nextup-sub: var(--color-ink-2); --nextup-edge: var(--color-accent);
   --color-bar: oklch(19% 0.015 250);
-}
+} }
 
 /* ===== base (scaffolded) ===== */
 *, *::before, *::after { box-sizing: border-box; }
@@ -139,7 +139,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 textarea.input { min-height: 4.5rem; resize: vertical; line-height: 1.5; }
 .line { width: 100%; min-height: var(--control-h); padding: var(--space-xs) 0; border: 0; border-bottom: 1px solid var(--color-muted); border-radius: 0; background: transparent; color: var(--color-ink-2); outline: 2px solid transparent; outline-offset: 2px; font-size: var(--text-md); }
 .line:focus-visible { outline-color: var(--color-focus); }
-.line::placeholder, .input::placeholder { color: var(--color-muted); }
+/* Example text is fainter than typed text, so an empty box never looks filled in. */
+.line::placeholder, .input::placeholder { color: var(--color-edge); opacity: 1; }
 textarea.line { resize: vertical; min-height: var(--control-h); line-height: 1.5; }
 .seg { display: inline-flex; gap: var(--space-2xs); padding: var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-paper-2); }
 .seg button { min-height: 36px; padding: 0 var(--space-md); border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); font-size: var(--text-sm); cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-qrIPlyDJgMSoCSeo+5w0/uTltr3Qkr12D6bi/bWBNCg=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-ozD1r9LQQ9lfqx1/0aHAOxAugBG3UMYH7OfbD99+/ZU=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -63,7 +63,7 @@
   --color-bar: oklch(99.9% 0.002 235);
   --color-now: var(--color-accent);
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   color-scheme: dark;
   --color-paper: oklch(17.5% 0.014 250); --color-paper-2: oklch(25% 0.016 250); --color-paper-3: oklch(31% 0.016 250);
   --color-ink: oklch(96% 0.006 250); --color-ink-2: oklch(87% 0.01 250); --color-muted: oklch(74% 0.014 250);
@@ -81,7 +81,7 @@
   --nextup-bg: var(--color-accent-wash); --nextup-fg: var(--color-ink); --nextup-sub: var(--color-ink-2); --nextup-edge: var(--color-accent);
   --color-bar: oklch(19% 0.015 250);
 } }
-:root[data-theme="dark"] {
+@media screen { :root[data-theme="dark"] {
   color-scheme: dark;
   --color-paper: oklch(17.5% 0.014 250); --color-paper-2: oklch(25% 0.016 250); --color-paper-3: oklch(31% 0.016 250);
   --color-ink: oklch(96% 0.006 250); --color-ink-2: oklch(87% 0.01 250); --color-muted: oklch(74% 0.014 250);
@@ -98,7 +98,7 @@
   --section-shadow: none;
   --nextup-bg: var(--color-accent-wash); --nextup-fg: var(--color-ink); --nextup-sub: var(--color-ink-2); --nextup-edge: var(--color-accent);
   --color-bar: oklch(19% 0.015 250);
-}
+} }
 
 /* ===== base (scaffolded) ===== */
 *, *::before, *::after { box-sizing: border-box; }
@@ -153,7 +153,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 textarea.input { min-height: 4.5rem; resize: vertical; line-height: 1.5; }
 .line { width: 100%; min-height: var(--control-h); padding: var(--space-xs) 0; border: 0; border-bottom: 1px solid var(--color-muted); border-radius: 0; background: transparent; color: var(--color-ink-2); outline: 2px solid transparent; outline-offset: 2px; font-size: var(--text-md); }
 .line:focus-visible { outline-color: var(--color-focus); }
-.line::placeholder, .input::placeholder { color: var(--color-muted); }
+/* Example text is fainter than typed text, so an empty box never looks filled in. */
+.line::placeholder, .input::placeholder { color: var(--color-edge); opacity: 1; }
 textarea.line { resize: vertical; min-height: var(--control-h); line-height: 1.5; }
 .seg { display: inline-flex; gap: var(--space-2xs); padding: var(--space-2xs); border-radius: var(--radius-pill); background: var(--color-paper-2); }
 .seg button { min-height: 36px; padding: 0 var(--space-md); border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); font-size: var(--text-sm); cursor: pointer; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
@@ -656,10 +657,13 @@ a.btn { text-decoration: none; }
 
 /* ===== colours: one colour (the accent) for every stop; hotels and what's coming up get the second colour ===== */
 :root { --color-visited: var(--color-accent); --color-upcoming: oklch(62% 0.16 45); --color-mark-2: var(--color-ink-2); --color-mark-2-ink: var(--color-paper); --color-home: oklch(53% 0.18 8); }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) { --color-upcoming: var(--color-ink); --color-mark-2: oklch(85% 0.12 168); --color-mark-2-ink: oklch(20% 0.04 168); --color-home: oklch(74% 0.15 2); }
 }
+@media screen {
 :root[data-theme="dark"] { --color-upcoming: var(--color-ink); --color-mark-2: oklch(85% 0.12 168); --color-mark-2-ink: oklch(20% 0.04 168); --color-home: oklch(74% 0.15 2); }
+}
+
 .c-air, .c-sight, .c-attraction, .c-food, .c-transport, .c-activity, .c-misc { --cat: var(--color-accent); }
 .c-hotel { --cat: var(--color-mark-2); }
 .badge.c-attraction, .badge.c-food, .badge.c-transport, .badge.c-activity, .badge.c-air { color: var(--color-accent-ink); }
@@ -753,7 +757,7 @@ body.noscroll { overflow: hidden; }
    Dark 2, midnight indigo: every panel, card, badge and the land on the maps, kept deep so it reads as night blue, not purple.
    The one bright, tropical mint (#88ffc0): main buttons, today and next up, the current tab, map pins and the places you've lit up.
    Icons use a dusty lavender and hotels show in white so nothing else competes with the mint. */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) { --color-page: #101010; --color-bar: #101010; --color-section: oklch(20% 0.045 283); --section-edge: oklch(31% 0.06 283); --section-shadow: 0 1px 0 oklch(38% 0.06 283 / 0.45) inset, 0 12px 30px -14px oklch(0% 0 0 / 0.8); --color-card: oklch(24% 0.055 283); --color-card-edge: oklch(34% 0.065 283); --color-paper: oklch(17% 0.035 283); --color-paper-2: oklch(26% 0.055 283); --color-paper-3: oklch(31% 0.065 283); --color-ink: oklch(96% 0.008 283); --color-ink-2: oklch(88% 0.02 283); --color-muted: oklch(77% 0.035 283); --color-pencil: oklch(77% 0.035 283); --color-rule: oklch(31% 0.05 283); --color-edge: oklch(50% 0.06 283); --color-accent: #88ffc0; --color-accent-strong: #b0ffd6; --color-accent-ink: #101010; --color-accent-wash: oklch(28% 0.05 175); --color-now: #88ffc0; --color-now-ink: #101010; --color-success: #88ffc0; --color-focus: #88ffc0; --color-visited: #88ffc0; --color-upcoming: oklch(84% 0.08 290); --color-mark-2: oklch(92% 0.015 283); --color-mark-2-ink: #101010; --color-error: oklch(76% 0.12 25); --color-error-wash: oklch(26% 0.05 20); --color-warn: oklch(85% 0.1 80); --color-warn-wash: oklch(27% 0.04 70); --color-map-sea: oklch(16.5% 0.035 283); --color-map-land: oklch(27% 0.05 283); --color-map-edge: oklch(37% 0.06 283); --color-map-arc: rgb(136 255 192 / 0.8); --color-overlay: oklch(8% 0.02 283 / 0.75); --shadow-card: 0 0 0 1px oklch(31% 0.05 283), 0 12px 32px -12px oklch(0% 0 0 / 0.7); --nextup-bg: oklch(24% 0.055 283); --nextup-fg: oklch(96% 0.008 283); --nextup-sub: oklch(84% 0.03 283); --nextup-edge: #88ffc0; --color-drop: oklch(28% 0.05 175); --color-home: oklch(96% 0.008 283); --badge-bg: oklch(32% 0.065 283); --badge-ink: oklch(90% 0.03 283); --badge-hotel-bg: oklch(32% 0.065 283); --badge-hotel-ink: oklch(90% 0.03 283); --soft-ic: oklch(80% 0.07 283); }
 :root:not([data-theme="light"]) .btn--primary { background: #88ffc0; border-color: #88ffc0; color: #101010; font-weight: 600; }
 :root:not([data-theme="light"]) .btn--primary .ic { color: #101010; }
@@ -768,6 +772,7 @@ body.noscroll { overflow: hidden; }
 :root:not([data-theme="light"]) .lpin { color: #101010; }
 @media (hover: hover) { :root:not([data-theme="light"]) .btn--primary:hover:not(:disabled) { background: #b0ffd6; border-color: #b0ffd6; color: #101010; } }
 }
+@media screen {
 :root[data-theme="dark"] { --color-page: #101010; --color-bar: #101010; --color-section: oklch(20% 0.045 283); --section-edge: oklch(31% 0.06 283); --section-shadow: 0 1px 0 oklch(38% 0.06 283 / 0.45) inset, 0 12px 30px -14px oklch(0% 0 0 / 0.8); --color-card: oklch(24% 0.055 283); --color-card-edge: oklch(34% 0.065 283); --color-paper: oklch(17% 0.035 283); --color-paper-2: oklch(26% 0.055 283); --color-paper-3: oklch(31% 0.065 283); --color-ink: oklch(96% 0.008 283); --color-ink-2: oklch(88% 0.02 283); --color-muted: oklch(77% 0.035 283); --color-pencil: oklch(77% 0.035 283); --color-rule: oklch(31% 0.05 283); --color-edge: oklch(50% 0.06 283); --color-accent: #88ffc0; --color-accent-strong: #b0ffd6; --color-accent-ink: #101010; --color-accent-wash: oklch(28% 0.05 175); --color-now: #88ffc0; --color-now-ink: #101010; --color-success: #88ffc0; --color-focus: #88ffc0; --color-visited: #88ffc0; --color-upcoming: oklch(84% 0.08 290); --color-mark-2: oklch(92% 0.015 283); --color-mark-2-ink: #101010; --color-error: oklch(76% 0.12 25); --color-error-wash: oklch(26% 0.05 20); --color-warn: oklch(85% 0.1 80); --color-warn-wash: oklch(27% 0.04 70); --color-map-sea: oklch(16.5% 0.035 283); --color-map-land: oklch(27% 0.05 283); --color-map-edge: oklch(37% 0.06 283); --color-map-arc: rgb(136 255 192 / 0.8); --color-overlay: oklch(8% 0.02 283 / 0.75); --shadow-card: 0 0 0 1px oklch(31% 0.05 283), 0 12px 32px -12px oklch(0% 0 0 / 0.7); --nextup-bg: oklch(24% 0.055 283); --nextup-fg: oklch(96% 0.008 283); --nextup-sub: oklch(84% 0.03 283); --nextup-edge: #88ffc0; --color-drop: oklch(28% 0.05 175); --color-home: oklch(96% 0.008 283); --badge-bg: oklch(32% 0.065 283); --badge-ink: oklch(90% 0.03 283); --badge-hotel-bg: oklch(32% 0.065 283); --badge-hotel-ink: oklch(90% 0.03 283); --soft-ic: oklch(80% 0.07 283); }
 :root[data-theme="dark"] .btn--primary { background: #88ffc0; border-color: #88ffc0; color: #101010; font-weight: 600; }
 :root[data-theme="dark"] .btn--primary .ic { color: #101010; }
@@ -781,18 +786,27 @@ body.noscroll { overflow: hidden; }
 :root[data-theme="dark"] .todayband { background: var(--color-section); border-color: var(--section-edge); }
 :root[data-theme="dark"] .lpin { color: #101010; }
 @media (hover: hover) { :root[data-theme="dark"] .btn--primary:hover:not(:disabled) { background: #b0ffd6; border-color: #b0ffd6; color: #101010; } }
+}
+
 
 /* OpenStreetMap tiles have no dark style: darken them to match the dark theme */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
 :root:not([data-theme="light"]) .osm-tiles { filter: grayscale(0.9) invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
 }
+@media screen {
 :root[data-theme="dark"] .osm-tiles { filter: grayscale(0.9) invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
+}
+
 
 /* ===== print (Save as PDF from Overview) ===== */
 @media print {
   :root { --scale: 0.85; }
   html, body { background: #fff !important; color: #000; }
-  .bar, .banner, .btn, .handle, .ov-move, .ovkey .sub, .toast, #live, .overlay, .daymove, .iconbtn { display: none !important; }
+  :root { color-scheme: light; }
+  .bar, .banner, .btn, .handle, .ov-move, .ovkey .sub, .toast, #live, .overlay, .daymove, .iconbtn, .seg, .pc-card { display: none !important; }
+  /* the drag handle keeps its column, so names don't squeeze into a narrow one */
+  .ovrow .handle { display: block !important; visibility: hidden; }
+  h2, h3, .ovkey { break-after: avoid; }
   .box, .summary { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
   .ov-day { break-inside: avoid; }
   .wrap { max-width: none; padding: 0; }
@@ -808,6 +822,9 @@ body.noscroll { overflow: hidden; }
 .gate .field { margin: 0; }
 .gate-main { min-width: 11rem; }
 .gate-foot { margin-top: var(--space-xs); }
+/* A link inside the sentence: same size as the words around it, no gap under the line, and still a 44px tap area. */
+.gate-foot .link { min-height: 0; display: inline; font-size: inherit; position: relative; }
+.gate-foot .link::before { content: ""; position: absolute; inset: -12px -6px; }
 
 /* ===== iPad home-screen app: keep the top sharp =====
    iPadOS 26 blurs the strip along the top of a web app added to the Home Screen, unless a solid bar
@@ -888,6 +905,28 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 /* the trip heading (name, dates, days, spending, and the day tabs) sits on a white panel like the rest */
 :root[data-theme="light"] .headpanel { display: flex; flex-direction: column; gap: var(--space-lg); background: var(--color-card); border: 1px solid var(--color-rule); border-radius: 14px; box-shadow: var(--shadow-card, none); padding: var(--space-lg); }
 :root[data-theme="light"] .headpanel .daystrip { margin-bottom: calc(var(--space-lg) * -1); }
+@media print {
+:root { --color-accent: oklch(48% 0.13 130); --color-accent-strong: oklch(42% 0.12 130); --color-accent-ink: #ffffff; --color-accent-wash: oklch(96.5% 0.05 125);
+  --color-now: #c6f432; --color-now-ink: #101010; --color-visited: #c6f432; --color-upcoming: oklch(62% 0.16 45); --color-drop: oklch(96.5% 0.05 125); }
+:root .btn--primary { background: #c6f432; border-color: #c6f432; color: #101010; font-weight: 600; }
+:root .btn--primary .ic { color: #101010; }
+@media (hover: hover) { :root .btn--primary:hover:not(:disabled) { background: #d4f75e; border-color: #d4f75e; color: #101010; } }
+:root .badge.c-attraction, :root .badge.c-food, :root .badge.c-transport, :root .badge.c-activity, :root .badge.c-air, :root .badge.c-misc, :root .pchip .n.c-attraction, :root .pchip .n.c-food { background: #c6f432; border-color: oklch(48% 0.13 130 / 0.35); color: #101010; }
+:root .lpin:not(.hotel) { background: #c6f432; color: #101010; }
+:root .tab .today { background: #c6f432; color: #101010; }
+:root .fp-u.v { stroke: oklch(48% 0.13 130); }
+:root .fp-lab.v { background: #c6f432; color: #101010; }
+:root .fp-stat.main .fp-num b { color: oklch(48% 0.13 130); }
+:root .fp-bar span { background: oklch(48% 0.13 130); }
+:root .key { background: #c6f432; box-shadow: inset 0 0 0 1px oklch(48% 0.13 130); }
+:root .badge.cur { background: #c6f432; border-color: #c6f432; color: #101010; }
+:root .nextup { border: 2px solid #c6f432; }
+:root .todayband { border-color: oklch(48% 0.13 130); }
+/* the trip heading (name, dates, days, spending, and the day tabs) sits on a white panel like the rest */
+:root .headpanel { display: flex; flex-direction: column; gap: var(--space-lg); background: var(--color-card); border: 1px solid var(--color-rule); border-radius: 14px; box-shadow: var(--shadow-card, none); padding: var(--space-lg); }
+:root .headpanel .daystrip { margin-bottom: calc(var(--space-lg) * -1); }
+}
+
 .headpanel { display: flex; flex-direction: column; gap: var(--space-xl); min-width: 0; }
 .stay-nights { margin: 0; color: var(--color-ink-2); }
 .stay-nights b { color: var(--color-ink); }
@@ -935,6 +974,10 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 :root:not([data-theme="dark"]) .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
 }
 :root[data-theme="light"] .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
+@media print {
+:root .daytab .pc-dot { box-shadow: inset 0 0 0 1px var(--color-accent); }
+}
+
 
 /* where you went: time | dot | place, a rule above each row */
 .pc-stops { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; min-width: 0; }
@@ -1077,6 +1120,8 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 .daymoves { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 /* Touch: trip and place names are 32px tall; give them a 44px tap area without changing the layout. */
 @media (pointer: coarse) { .row-open { position: relative; } .row-open::before { content: ""; position: absolute; inset: -6px -4px; } }
+/* Settings: each card is as tall as its content (a short card was stretched to match its neighbour). */
+.set-grid { align-items: start; }
 </style>
 </head>
 <body>
@@ -2952,7 +2997,7 @@ function gateHTML(){
       <div class="chips"><button type="button" class="btn btn--primary gate-main" data-act="gsetup" ${busy}>${S.lockBusy ? 'Locking…' : 'Lock the app'}</button></div>
       <p class="sub gate-foot"><button type="button" class="link" data-act="gskip">Not now</button>. You can set it up later in Settings.</p>`;
   else body = head('Add a passkey?', 'Then you can open the app with Touch ID, Face ID or Windows Hello, or with your phone, instead of typing the passcode. The passcode still works too.')
-    + `${err}<div class="chips"><button type="button" class="btn btn--primary gate-main" data-act="gbioon" ${busy}>${S.lockBusy ? 'Waiting for the check…' : 'Add a passkey'}</button><button type="button" class="btn" data-act="gdone" ${busy}>Skip</button></div>`;
+    + `${err}<div class="chips"><button type="button" class="btn btn--primary gate-main" data-act="gbioon" ${busy}>${S.lockBusy ? 'Waiting for the check…' : 'Add a passkey'}</button><button type="button" class="btn" data-act="gdone" ${busy}>Not now</button></div>`;
   return `<main class="gate" id="main"><section class="gate-card box" aria-labelledby="gate-h">${body}</section></main>${S.dialog === 'confirm' ? dialogHTML() : ''}`;
 }
 function scrSettings(){
@@ -3024,7 +3069,7 @@ function dialogHTML(){
     ${S.addErr ? `<p class="formerr" role="alert">${I('alert','sm')}${esc(S.addErr)}</p>` : ''}
     <div><button type="button" class="btn btn--primary" data-act="savetoken">Save and sync</button></div>`);
   if(k === 'key') return box('Google Maps key', `<div class="field"><label for="gk">Key</label><input id="gk" type="password" class="input num" placeholder="${gkey() ? 'Saved, ends in ' + esc(gkey().slice(-3)) + '. Paste a new one to replace it' : 'AIza…'}" autocomplete="off" spellcheck="false"></div><p class="sub">${sync.token ? 'Saved to your private data repo and synced to your devices.' : 'Saved in this browser. Connect GitHub to have it on every device.'} It is never put in a downloaded backup.</p>
-    <details><summary>Map tiles key (optional)</summary><div class="field"><label for="ck">CARTO key</label><input id="ck" type="password" class="input num" placeholder="${library.cartoApiKey ? 'Saved, ends in ' + esc(library.cartoApiKey.slice(-3)) + '. Paste a new one to replace it' : ''}" autocomplete="off" spellcheck="false"></div>${library.cartoApiKey ? '<div><button type="button" class="link" data-act="delcarto">Remove the CARTO key</button></div>' : ''}<p class="sub">Optional. The map uses free OpenStreetMap tiles without it. With a free CARTO key it switches to CARTO's cleaner light and dark styles.</p></details>
+    <details class="disclose"><summary>Map tiles key (optional)${I('down','sm')}</summary><div class="field"><label for="ck">CARTO key</label><input id="ck" type="password" class="input num" placeholder="${library.cartoApiKey ? 'Saved, ends in ' + esc(library.cartoApiKey.slice(-3)) + '. Paste a new one to replace it' : ''}" autocomplete="off" spellcheck="false"></div>${library.cartoApiKey ? '<div><button type="button" class="link" data-act="delcarto">Remove the CARTO key</button></div>' : ''}<p class="sub">Optional. The map uses free OpenStreetMap tiles without it. With a free CARTO key it switches to CARTO's cleaner light and dark styles.</p></details>
     <div><button type="button" class="btn btn--primary" data-act="savekey">Save the key</button></div>`);
   if(k === 'helper') return box('Short-link reader', `<p>A tiny script that runs free in your own Google account. It opens a short Google Maps or Amap (高德地图) link and tells the app where it leads.</p>
     <ol class="steps"><li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Google Apps Script, New project</a>.</li><li>Replace everything in the editor with the script below, then save.</li><li>Choose Deploy, New deployment, type Web app. Execute as Me, access Anyone. Deploy and allow access.</li><li>Copy the Web app URL and paste it below.</li></ol>
@@ -3117,7 +3162,7 @@ const GSTYLE_MIDNIGHT = GS_BASE.concat([
   { featureType:'administrative.locality', elementType:'labels.text.fill', stylers:[{ color:'#d6d7ee' }] },
 ]);
 // The Google map's look, picked per device in Settings. 'auto' is how the map always looked.
-const MAP_LOOKS = [['auto', 'Follow the app'], ['midnight', 'Follow the app, midnight dark'], ['white', 'Clean white'], ['standard', 'Google standard'], ['terrain', 'Terrain'], ['satellite', 'Satellite']];
+const MAP_LOOKS = [['auto', 'Follow the app'], ['midnight', 'Follow the app, midnight blue when dark'], ['white', 'Clean white'], ['standard', 'Google standard'], ['terrain', 'Terrain'], ['satellite', 'Satellite']];
 const mapLook = () => MAP_LOOKS.some(([k]) => k === dev.mapLook) ? dev.mapLook : 'auto';
 // Zoomed out, shops, restaurants and stations stay hidden so your own pins stand out. From street level
 // (ZOOM_NEARBY) they show, with their icons, to see what's around. Street names show at every zoom.
@@ -3431,7 +3476,7 @@ async function gateBio(){
 }
 async function gateSetup(){
   if(S.lockBusy) return; const a = val('lp1'), b = val('lp2');
-  S.addErr = a.length < PASS_MIN ? `Use at least ${PASS_MIN} characters.` : a !== b ? 'The two passcodes are different. Type them again.' : null;
+  S.addErr = !a ? `Choose a passcode of at least ${PASS_MIN} characters.` : a.length < PASS_MIN ? `Use at least ${PASS_MIN} characters.` : a !== b ? 'The two passcodes are different. Type them again.' : null;
   if(S.addErr){ render(); return; }
   busy(true);
   try{ await lockOn(a); dev.lock = 'on'; saveDev(); S.lockBusy = false; if(S.bioAvail){ pendingPass = a; S.gate = 'passkey'; render(); } else startApp(); }
@@ -3558,7 +3603,7 @@ document.addEventListener('click', e => {
     case 'planfull': { const ds = datesBetween(t.start, t.end); t.days = (ds.length ? ds : ['']).map(newDay); t.days.forEach(d => { d.city = t.cities[0] || ''; }); t.kind = 'full'; changed(); S.screen = 'itinerary'; S.day = 0; } break;
     case 'firstday': { const v = document.getElementById('firstday').value; t.days.push(newDay(okDate(v) ? v : '')); changed(); S.screen = 'itinerary'; S.day = 0; } break;
     case 'askdeltrip': { const tr = library.trips[el.dataset.id]; confirmBox('Delete this trip?', `${esc(tripLabel(tr))} will be removed${sync.token ? ' from every device. Older versions stay in your GitHub history' : ' from this device'}.`, 'Delete the trip', () => { deleteTrip(tr.id); render(); }); } return;
-    case 'askclear': confirmBox(`Clear ${esc(tripLabel(t))}?`, 'Every day, place and expense in it will be removed. The trip name stays.', 'Clear the trip', () => { t.days = []; t.expenses = []; t.rates = {}; changed(); announce('Trip cleared'); render(); }); return;
+    case 'askclear': confirmBox(`Clear ${esc(tripLabel(t))}?`, 'Every day, place, expense and postcard in it will be removed. The trip name stays.', 'Clear the trip', () => { t.days = []; t.expenses = []; t.rates = {}; t.postcards = {}; changed(); announce('Trip cleared'); render(); }); return;
     case 'exporttrip': exportTrip(t); return;
     case 'exportall': exportAll(); return;
     case 'import': document.getElementById('importFile').click(); return;
