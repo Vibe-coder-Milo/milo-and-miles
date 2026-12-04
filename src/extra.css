@@ -202,8 +202,11 @@ body:has(.gate) .topguard { background: var(--color-page); }
 /* ===== date and time boxes on iPad and iPhone =====
    Safari draws these its own way: wider than the box it sits in, with the date centred, so on the Budget
    form it ran into the panel's edge. Plain boxes that fit their column, text on the left. */
-input.input[type="date"], input.input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; line-height: 1.4; }
-input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.4em; }
+/* Safari puts the date at the top of a box that only has a minimum height, so the box gets a fixed height
+   and one line as tall as the box: the date then sits in the middle, level with the box beside it. */
+input.input[type="date"], input.input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; height: var(--control-h); padding-top: 0; padding-bottom: 0; line-height: calc(var(--control-h) - 2px); }
+input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 0; line-height: inherit; }
+input.input[type="date"]::-webkit-datetime-edit, input.input[type="time"]::-webkit-datetime-edit { padding-top: 0; padding-bottom: 0; line-height: inherit; }
 .grid2 > *, .grid3 > * { min-width: 0; }
 
 /* ===== Home map, full screen ===== */
