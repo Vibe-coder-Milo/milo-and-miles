@@ -430,3 +430,6 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 @media (pointer: coarse) { .row-open { position: relative; } .row-open::before { content: ""; position: absolute; inset: -6px -4px; } }
 /* Settings: each card is as tall as its content (a short card was stretched to match its neighbour). */
 .set-grid { align-items: start; }
+/* Wide expense list: every column sits in the middle of the row, level with the Edit and Delete buttons,
+   instead of the date and amounts hugging the top of a two-line row. */
+@media (min-width: 56.01rem) { .ledger td { vertical-align: middle; } }
