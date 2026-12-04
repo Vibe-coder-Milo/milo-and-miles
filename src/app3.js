@@ -75,7 +75,7 @@ const GSTYLE_MIDNIGHT = GS_BASE.concat([
   { featureType:'administrative.locality', elementType:'labels.text.fill', stylers:[{ color:'#d6d7ee' }] },
 ]);
 // The Google map's look, picked per device in Settings. 'auto' is how the map always looked.
-const MAP_LOOKS = [['auto', 'Follow the app'], ['midnight', 'Follow the app, midnight dark'], ['white', 'Clean white'], ['standard', 'Google standard'], ['terrain', 'Terrain'], ['satellite', 'Satellite']];
+const MAP_LOOKS = [['auto', 'Follow the app'], ['midnight', 'Follow the app, midnight blue when dark'], ['white', 'Clean white'], ['standard', 'Google standard'], ['terrain', 'Terrain'], ['satellite', 'Satellite']];
 const mapLook = () => MAP_LOOKS.some(([k]) => k === dev.mapLook) ? dev.mapLook : 'auto';
 // Zoomed out, shops, restaurants and stations stay hidden so your own pins stand out. From street level
 // (ZOOM_NEARBY) they show, with their icons, to see what's around. Street names show at every zoom.
@@ -389,7 +389,7 @@ async function gateBio(){
 }
 async function gateSetup(){
   if(S.lockBusy) return; const a = val('lp1'), b = val('lp2');
-  S.addErr = a.length < PASS_MIN ? `Use at least ${PASS_MIN} characters.` : a !== b ? 'The two passcodes are different. Type them again.' : null;
+  S.addErr = !a ? `Choose a passcode of at least ${PASS_MIN} characters.` : a.length < PASS_MIN ? `Use at least ${PASS_MIN} characters.` : a !== b ? 'The two passcodes are different. Type them again.' : null;
   if(S.addErr){ render(); return; }
   busy(true);
   try{ await lockOn(a); dev.lock = 'on'; saveDev(); S.lockBusy = false; if(S.bioAvail){ pendingPass = a; S.gate = 'passkey'; render(); } else startApp(); }
@@ -516,7 +516,7 @@ document.addEventListener('click', e => {
     case 'planfull': { const ds = datesBetween(t.start, t.end); t.days = (ds.length ? ds : ['']).map(newDay); t.days.forEach(d => { d.city = t.cities[0] || ''; }); t.kind = 'full'; changed(); S.screen = 'itinerary'; S.day = 0; } break;
     case 'firstday': { const v = document.getElementById('firstday').value; t.days.push(newDay(okDate(v) ? v : '')); changed(); S.screen = 'itinerary'; S.day = 0; } break;
     case 'askdeltrip': { const tr = library.trips[el.dataset.id]; confirmBox('Delete this trip?', `${esc(tripLabel(tr))} will be removed${sync.token ? ' from every device. Older versions stay in your GitHub history' : ' from this device'}.`, 'Delete the trip', () => { deleteTrip(tr.id); render(); }); } return;
-    case 'askclear': confirmBox(`Clear ${esc(tripLabel(t))}?`, 'Every day, place and expense in it will be removed. The trip name stays.', 'Clear the trip', () => { t.days = []; t.expenses = []; t.rates = {}; changed(); announce('Trip cleared'); render(); }); return;
+    case 'askclear': confirmBox(`Clear ${esc(tripLabel(t))}?`, 'Every day, place, expense and postcard in it will be removed. The trip name stays.', 'Clear the trip', () => { t.days = []; t.expenses = []; t.rates = {}; t.postcards = {}; changed(); announce('Trip cleared'); render(); }); return;
     case 'exporttrip': exportTrip(t); return;
     case 'exportall': exportAll(); return;
     case 'import': document.getElementById('importFile').click(); return;

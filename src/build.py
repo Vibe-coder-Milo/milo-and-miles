@@ -17,15 +17,17 @@ AUTO, PICKED = ':root:not([data-theme="light"])', ':root[data-theme="dark"]'
 def expand_dark(css):
     def both(m):
         block = m.group(1).strip('\n')
-        return ('@media (prefers-color-scheme: dark) {\n' + block.replace(':dark', AUTO) + '\n}\n'
-                + block.replace(':dark', PICKED))
+        # Screen only: a printed page is always the light version, black on white.
+        return ('@media screen and (prefers-color-scheme: dark) {\n' + block.replace(':dark', AUTO) + '\n}\n'
+                + '@media screen {\n' + block.replace(':dark', PICKED) + '\n}\n')
     out = re.sub(r'/\*@dark\*/\n(.*?)\n/\*@end\*/', both, css, flags=re.S)
     assert ':dark' not in out.replace(':dark-', ''), 'a :dark selector outside a /*@dark*/ block'
     # The same for light mode: "Automatic" on a light device, and "Light" picked in Settings.
     def light(m):
         block = m.group(1).strip('\n')
         return ('@media not all and (prefers-color-scheme: dark) {\n' + block.replace(':light', ':root:not([data-theme="dark"])') + '\n}\n'
-                + block.replace(':light', ':root[data-theme="light"]'))
+                + block.replace(':light', ':root[data-theme="light"]') + '\n'
+                + '@media print {\n' + block.replace(':light', ':root') + '\n}\n')
     out = re.sub(r'/\*@light\*/\n(.*?)\n/\*@end\*/', light, out, flags=re.S)
     assert ':light' not in out, 'a :light selector outside a /*@light*/ block'
     return out

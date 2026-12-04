@@ -156,7 +156,11 @@ body.noscroll { overflow: hidden; }
 @media print {
   :root { --scale: 0.85; }
   html, body { background: #fff !important; color: #000; }
-  .bar, .banner, .btn, .handle, .ov-move, .ovkey .sub, .toast, #live, .overlay, .daymove, .iconbtn { display: none !important; }
+  :root { color-scheme: light; }
+  .bar, .banner, .btn, .handle, .ov-move, .ovkey .sub, .toast, #live, .overlay, .daymove, .iconbtn, .seg, .pc-card { display: none !important; }
+  /* the drag handle keeps its column, so names don't squeeze into a narrow one */
+  .ovrow .handle { display: block !important; visibility: hidden; }
+  h2, h3, .ovkey { break-after: avoid; }
   .box, .summary { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
   .ov-day { break-inside: avoid; }
   .wrap { max-width: none; padding: 0; }
@@ -172,6 +176,9 @@ body.noscroll { overflow: hidden; }
 .gate .field { margin: 0; }
 .gate-main { min-width: 11rem; }
 .gate-foot { margin-top: var(--space-xs); }
+/* A link inside the sentence: same size as the words around it, no gap under the line, and still a 44px tap area. */
+.gate-foot .link { min-height: 0; display: inline; font-size: inherit; position: relative; }
+.gate-foot .link::before { content: ""; position: absolute; inset: -12px -6px; }
 
 /* ===== iPad home-screen app: keep the top sharp =====
    iPadOS 26 blurs the strip along the top of a web app added to the Home Screen, unless a solid bar
@@ -421,3 +428,5 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 .daymoves { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 /* Touch: trip and place names are 32px tall; give them a 44px tap area without changing the layout. */
 @media (pointer: coarse) { .row-open { position: relative; } .row-open::before { content: ""; position: absolute; inset: -6px -4px; } }
+/* Settings: each card is as tall as its content (a short card was stretched to match its neighbour). */
+.set-grid { align-items: start; }
