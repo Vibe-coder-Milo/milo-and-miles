@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-KmguwnmoPC1azh1nJhtKS8wFa/UPGh60ByF/r4SDvNw=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-T7T7D+Z7A7yZJ9oWsKjb8EFzgBg2CPPaG4aeamllBVs=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -252,18 +252,14 @@ main { padding-block: var(--space-xl) var(--space-4xl); }
 .row-open { white-space: nowrap; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font-weight: 500; font-size: var(--text-lg); color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-edge); text-underline-offset: 0.2em; min-height: 32px; }
 @media (hover: hover) { .row-open:hover { text-decoration-color: var(--color-accent); } }
 @media (max-width: 40rem) {
-  .trips thead, .ledger thead { display: none; }
-  .trips, .ledger, .trips tbody, .ledger tbody { display: block; min-width: 0; }
+  .trips thead { display: none; }
+  .trips, .trips tbody { display: block; min-width: 0; }
   .trips tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-sm); padding-block: var(--space-md); border-bottom: 1px solid var(--color-rule); }
-  .trips td, .ledger td { display: block; padding: 0; border: 0; text-align: left; }
+  .trips td { display: block; padding: 0; border: 0; text-align: left; }
   .trips td:nth-child(1) { grid-column: 1; } .trips td:nth-child(5) { grid-column: 2; grid-row: 1; }
   .trips td:nth-child(2), .trips td:nth-child(3), .trips td:nth-child(4) { grid-column: 1 / -1; font-size: var(--text-sm); }
   .row-open { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-lg); }
-  .ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-sm); padding-block: var(--space-md); border-bottom: 1px solid var(--color-rule); }
-  .ledger td:nth-child(2) { grid-column: 1; grid-row: 1; } .ledger td:nth-child(4) { grid-column: 2; grid-row: 1; }
-  .ledger td:nth-child(1) { grid-column: 1; grid-row: 2; font-size: var(--text-sm); color: var(--color-muted); } .ledger td:nth-child(5) { grid-column: 2; grid-row: 2; font-size: var(--text-sm); color: var(--color-muted); }
-  .ledger td:nth-child(3) { grid-column: 1 / -1; } .ledger td:nth-child(6) { grid-column: 1 / -1; text-align: left; }
-  .trips td:last-child, .ledger td:last-child { text-align: left; }
+  .trips td:last-child { text-align: left; }
 }
 .status { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-md); color: var(--color-ink-2); white-space: nowrap; }
 .status.done { color: var(--color-muted); }
@@ -1040,6 +1036,35 @@ input.input[type="date"]::-webkit-date-and-time-value, input.input[type="time"]:
 .pc-stops > li > .went { min-width: 0; color: inherit; }
 .pc-stops > li.skipped > :nth-child(3) { color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--color-error); }
 .pc-stops > li.skipped .pc-d { opacity: 0.45; }
+
+/* ===== Budget: All expenses ===== */
+/* Keeps the hidden column labels inside the table's own scrolling box (they were pushing the whole page sideways). */
+.tablewrap { position: relative; }
+.tablewrap .visually-hidden { left: 0; top: 0; }
+/* The bin and close buttons have a 2px larger tap area; room for it so the table doesn't scroll sideways by 2px. */
+.tablewrap > table td:last-child { padding-right: 2px; }
+.ledger td.when { white-space: nowrap; }
+/* Below about 900px wide (iPad portrait and phones) the list becomes stacked cards: the table was wider than the screen. */
+@media (max-width: 56rem) {
+  .ledger thead { display: none; }
+  .ledger, .ledger tbody { display: block; min-width: 0; }
+  .ledger td { display: block; padding: 0; border: 0; text-align: left; }
+  .ledger td:empty { display: none; }
+  .ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-sm); padding-block: var(--space-md); border-bottom: 1px solid var(--color-rule); }
+  .ledger td:nth-child(2) { grid-column: 1; grid-row: 1; } .ledger td:nth-child(4) { grid-column: 2; grid-row: 1; }
+  .ledger td:nth-child(1) { grid-column: 1; grid-row: 2; font-size: var(--text-sm); color: var(--color-muted); } .ledger td:nth-child(5) { grid-column: 2; grid-row: 2; font-size: var(--text-sm); color: var(--color-muted); }
+  .ledger td:nth-child(3) { grid-column: 1 / -1; } .ledger td:nth-child(6) { grid-column: 1 / -1; text-align: left; }
+  .ledger td:last-child { text-align: left; }
+}
+/* With room to spare, Edit and Delete sit at the right of each card instead of on a row of their own. */
+@media (min-width: 40.01rem) and (max-width: 56rem) {
+  .ledger tr { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-lg); }
+  .ledger td:nth-child(3) { grid-column: 1 / 3; }
+  .ledger td:nth-child(6) { grid-column: 3; grid-row: 1 / span 2; align-self: start; }
+}
+/* Currencies: the two pickers stack in the narrow left card, and Currency gets more room beside the amounts. */
+@media (min-width: 64.01rem) { .bud-curs { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 40.01rem) { .grid3.amt { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 1.5fr); align-items: end; } }
 </style>
 </head>
 <body>
@@ -2781,18 +2806,19 @@ function scrBudget(){
   const curSel = (id, val, attr) => `<select id="${id}" class="input" ${attr}><optgroup label="On this trip">${used.map(c => opt(c, val)).join('')}</optgroup><optgroup label="All currencies">${CURS.filter(c => !used.includes(c)).map(c => opt(c, val)).join('')}</optgroup></select>`;
   const inv = f => S.expErr && S.expErr.f === f ? 'aria-invalid="true" aria-describedby="experr"' : '';
   const amount = m === 'nights'
-    ? `<div class="grid3"><div class="field"><label for="ftotal">Total for the stay</label><input id="ftotal" class="input num" ${inv('ftotal')} inputmode="decimal" data-f="total" value="${esc(d.total)}" ></div><div class="field"><label for="fnights">Nights</label><input id="fnights" class="input num" ${inv('fnights')} inputmode="numeric" data-f="nights" value="${esc(d.nights)}" ></div><div class="field"><label for="fcur">Currency</label>${curSel('fcur', d.cur, 'data-f="cur"')}</div></div>`
+    ? `<div class="grid3 amt"><div class="field"><label for="ftotal">Total for the stay</label><input id="ftotal" class="input num" ${inv('ftotal')} inputmode="decimal" data-f="total" value="${esc(d.total)}" ></div><div class="field"><label for="fnights">Nights</label><input id="fnights" class="input num" ${inv('fnights')} inputmode="numeric" data-f="nights" value="${esc(d.nights)}" ></div><div class="field"><label for="fcur">Currency</label>${curSel('fcur', d.cur, 'data-f="cur"')}</div></div>`
     : m === 'pax'
-    ? `<div class="grid3"><div class="field"><label for="funit">Price for one person</label><input id="funit" class="input num" ${inv('funit')} inputmode="decimal" data-f="unit" value="${esc(d.unit)}" ></div><div class="field"><label for="fqty">People</label><input id="fqty" class="input num" ${inv('fqty')} inputmode="numeric" data-f="qty" value="${esc(d.qty)}" ></div><div class="field"><label for="fcur">Currency</label>${curSel('fcur', d.cur, 'data-f="cur"')}</div></div>`
+    ? `<div class="grid3 amt"><div class="field"><label for="funit">Price for one person</label><input id="funit" class="input num" ${inv('funit')} inputmode="decimal" data-f="unit" value="${esc(d.unit)}" ></div><div class="field"><label for="fqty">People</label><input id="fqty" class="input num" ${inv('fqty')} inputmode="numeric" data-f="qty" value="${esc(d.qty)}" ></div><div class="field"><label for="fcur">Currency</label>${curSel('fcur', d.cur, 'data-f="cur"')}</div></div>`
     : `<div class="grid2"><div class="field"><label for="ftotal">Amount</label><input id="ftotal" class="input num" ${inv('ftotal')} inputmode="decimal" data-f="total" value="${esc(d.total)}" ></div><div class="field"><label for="fcur">Currency</label>${curSel('fcur', d.cur, 'data-f="cur"')}</div></div>`;
-  const rows = [...t.expenses].sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(e => `<tr class="${S.editing === e.id ? 'editing' : ''}"><td class="num">${okDate(e.date) ? dShort(e.date) : ''}</td><td class="what"><b>${esc(e.desc) || esc(e.category)}</b><span><span class="cat-ic c-${CATKEY[e.category]}">${I(catOf(e.category).ic,'sm')}</span>${esc(e.category)}</span></td><td class="brk">${esc(breakdown(e))}</td><td class="r">${fmt(e.currency, expTotal(e))}</td><td class="r">${fmt(t.baseCurrency, conv(t, e.currency, t.baseCurrency, expTotal(e)))}</td>
-    <td><span class="acts"><button type="button" class="btn btn--quiet" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button type="button" class="iconbtn" data-act="delexp" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.desc || e.category)}">${I('x')}</button></span></td></tr>`).join('');
+  // Oldest first; expenses with no date go last.
+  const rows = [...t.expenses].sort((a, b) => (okDate(a.date) ? a.date : '9999').localeCompare(okDate(b.date) ? b.date : '9999')).map(e => `<tr class="${S.editing === e.id ? 'editing' : ''}"><td class="num when">${okDate(e.date) ? dShort(e.date) : '<span class="sub">No date</span>'}</td><td class="what"><b>${esc(e.desc) || '<span class="sub">No description</span>'}</b><span><span class="cat-ic c-${CATKEY[e.category]}">${I(catOf(e.category).ic,'sm')}</span>${esc(e.category)}</span></td><td class="brk">${esc(breakdown(e))}</td><td class="r">${fmt(e.currency, expTotal(e))}</td><td class="r">${e.currency === t.baseCurrency ? '' : fmt(t.baseCurrency, conv(t, e.currency, t.baseCurrency, expTotal(e)))}</td>
+    <td><span class="acts"><button type="button" class="btn btn--quiet" data-act="editexp" data-id="${esc(e.id)}">Edit</button><button type="button" class="iconbtn" data-act="delexp" data-id="${esc(e.id)}" aria-label="Delete ${esc(e.desc || e.category)}">${I('trash')}</button></span></td></tr>`).join('');
   const cats = CATS.filter(c => tt.by[c.k]);
   return `<div class="screen">${syncBanner()}${pageHead()}
     <div class="bud-top">
       <section class="box" aria-labelledby="h-tot" style="display:flex;flex-direction:column;gap:var(--space-lg)"><div><h2 id="h-tot" class="visually-hidden">Total</h2><p class="sub">Spent so far, in ${esc(t.baseCurrency)}</p><p class="figure">${fmt(t.baseCurrency, tt.all)}</p><p class="sub">${rateLine(t)}</p>${tt.left ? `<p class="formerr">${I('alert','sm')}${tt.left} ${tt.left === 1 ? 'expense is' : 'expenses are'} left out until you add a rate for ${tt.missing.join(' and ')}.</p>` : ''}</div>
         ${cats.length ? `<dl class="bars">${barRows(t, tt, cats)}</dl>` : ''}
-        <div class="grid2"><div class="field"><label for="lcur">Spending currency</label>${curSel('lcur', t.currency, 'data-in="lcur" aria-describedby="lcur-help"')}<span class="help" id="lcur-help">New expenses start in this currency</span></div><div class="field"><label for="bcur">Show totals in</label>${curSel('bcur', t.baseCurrency, 'data-in="bcur"')}</div></div>
+        <div class="grid2 bud-curs"><div class="field"><label for="lcur">Spending currency</label>${curSel('lcur', t.currency, 'data-in="lcur" aria-describedby="lcur-help"')}<span class="help" id="lcur-help">New expenses start in this currency</span></div><div class="field"><label for="bcur">Show totals in</label>${curSel('bcur', t.baseCurrency, 'data-in="bcur"')}</div></div>
         <fieldset class="rates"><legend>Exchange rate for this trip</legend><p class="sub">Enter the rate you actually got, for example from your money changer. Every total on this trip uses it.</p>
           ${tripCurs(t).map(c => `<div class="raterow"><label for="rate-${esc(c)}">1 ${esc(t.baseCurrency)} =</label><input id="rate-${esc(c)}" class="input num" inputmode="decimal" data-rate="${esc(c)}" value="${t.rates[c] ? fmtRate(t.rates[c]).replace(/,/g, '') : ''}" ${t.rates[c] ? '' : 'aria-invalid="true"'}><span>${esc(c)}</span></div>`).join('') || '<p class="sub">All expenses are in ' + t.baseCurrency + ', so no rate is needed.</p>'}</fieldset></section>
       <section class="panel" aria-labelledby="h-add"><div class="dialog-h"><h2 id="h-add">${editing ? 'Edit the expense' : 'Add an expense'}</h2>${editing ? '<button type="button" class="link" data-act="canceledit">Cancel</button>' : ''}</div>
