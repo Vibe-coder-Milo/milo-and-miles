@@ -36,14 +36,16 @@ function scrHome(){
   const band = now
     ? `<section class="todayband" aria-label="Today"><div class="nt"><p>Day ${now.i + 1}${now.t.days[now.i].city ? ' in ' + esc(now.t.days[now.i].city) : ''}</p><span>${esc(tripLabel(now.t))}, ${dLong(now.t.days[now.i].date)}</span></div><button type="button" class="btn btn--primary" data-act="gotoday">Open today's plan</button></section>`
     : next ? `<section class="todayband" aria-label="Next trip"><div class="nt"><p>${esc(tripLabel(next))} starts ${startsIn(daysUntil(tripStart(next)))}</p><span>${dLong(tripStart(next))}${tripCities(next).length ? '. ' + tripCities(next).map(esc).join(', ') : ''}</span></div><button type="button" class="btn btn--primary" data-act="opentrip" data-id="${esc(next.id)}">Open trip</button></section>` : '';
-  const sorted = trips.slice().sort((a, b) => (tripStart(b) || '9999').localeCompare(tripStart(a) || '9999'));
+  // The trip you're on comes first, then newest first.
+  const isLive = t => !!(now && now.t === t);
+  const sorted = trips.slice().sort((a, b) => (isLive(b) - isLive(a)) || (tripStart(b) || '9999').localeCompare(tripStart(a) || '9999'));
   const rows = sorted.map(t => {
     const st = tripStart(t), en = tripEnd(t);
     const live = now && now.t === t; const up = isUpcoming(t); const done = isPast(t);
     const status = live ? 'Travelling now' : up ? `Starts ${startsIn(daysUntil(st))}` : done ? (t.kind === 'maponly' ? 'Map-only' : `${I('check','sm')}Done`) : okDate(st) ? 'Travelling now' : 'Being planned';
     const len = tripLen(t);
     return `<tr><td><button type="button" class="row-open" data-act="opentrip" data-id="${esc(t.id)}">${esc(tripLabel(t))}</button></td><td class="num">${range(st, en)}${len ? `<br><span class="sub">${len} ${len === 1 ? 'day' : 'days'}</span>` : ''}</td><td>${tripCities(t).map(esc).join(', ') || '<span class="sub">No towns yet</span>'}</td><td><span class="status ${done ? 'done' : 'now'}">${status}</span></td>
-      <td><button type="button" class="iconbtn" data-act="askdeltrip" data-id="${esc(t.id)}" aria-label="Delete ${esc(tripLabel(t))}">${I('x')}</button></td></tr>`;
+      <td><button type="button" class="iconbtn" data-act="askdeltrip" data-id="${esc(t.id)}" aria-label="Delete ${esc(tripLabel(t))}">${I('trash')}</button></td></tr>`;
   }).join('');
   return `<div class="screen">${syncBanner()}${band}
     <section class="worldfig box" aria-labelledby="h-world"><h1 id="h-world">Where you've been</h1>
@@ -103,8 +105,8 @@ function pcCard(t){
   const target = dates.includes(now) ? now : (unwritten || dates[0]);
   const label = target === now ? "Write today's postcard" : (pcHasContent(pcEntry(t, target)) ? 'Open a postcard' : 'Write a postcard');
   return `<section class="box pc-card" aria-labelledby="h-pc">
-      <div class="sechead"><h2 id="h-pc">${I('postcard')}Postcards</h2><p class="sub">${esc(written)} of ${esc(total)} days</p></div>
-      <div class="pc-dots" aria-hidden="true">${dots}</div>
+      <div class="sechead"><h2 id="h-pc">${I('postcard')}Postcards</h2><p class="sub">${esc(written)} of ${esc(total)} ${total === 1 ? 'day' : 'days'} written</p></div>
+      ${written ? `<div class="pc-dots" aria-hidden="true">${dots}</div>` : ''}
       ${latestHTML}
       <div class="pc-card-acts"><button type="button" class="btn btn--primary" data-act="pcopen" data-date="${esc(target)}">${I('pen','sm')}${label}</button>${latest ? `<button type="button" class="link" data-act="nav" data-to="postcards">See all postcards</button>` : ''}</div>
     </section>`;
@@ -355,7 +357,7 @@ function scrItinerary(){
       <div class="details"><div class="field"><label for="ddate">Date</label><input id="ddate" type="date" class="input" data-in="ddate" value="${esc(d.date)}"></div>
       <div class="field"><label for="dcity">Town</label><input id="dcity" class="input" data-in="dcity" value="${esc(d.city)}" placeholder="For example, Shantou" aria-describedby="dcity-help"><span class="help" id="dcity-help">Helps search find places nearby</span></div></div>
       ${noteEditor('dnotes', 'data-in="dnotes"', d.notes, 'Day note', 'Anything to remember for the whole day')}
-      <div class="dayactions"><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="-1" ${i === 0 ? 'disabled' : ''}>${I('left','sm')}Move day earlier</button><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="1" ${i === t.days.length - 1 ? 'disabled' : ''}>Move day later${I('right','sm')}</button><button type="button" class="btn btn--danger" data-act="askdelday">Delete Day ${i + 1}</button></div></section>`
+      <div class="dayactions"><span class="daymoves"><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="-1" ${i === 0 ? 'disabled' : ''}>${I('left','sm')}Move day earlier</button><button type="button" class="btn btn--quiet" data-act="moveday" data-i="${esc(i)}" data-d="1" ${i === t.days.length - 1 ? 'disabled' : ''}>Move day later${I('right','sm')}</button></span><button type="button" class="btn btn--danger" data-act="askdelday">Delete Day ${i + 1}</button></div></section>`
     : '';
   return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(true, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
     <div class="it-grid">
@@ -520,7 +522,7 @@ function scrPostcards(){
   return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(false, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
     <div class="pc-grid">
       <div class="pc-main">
-        <div class="dayhead"><div><h2 style="font-size:var(--text-display)">${esc(city) || 'Where to?'}</h2><p>${dayIdx > -1 ? `Day ${dayIdx + 1}, ` : 'Other day, '}${dLong(date)}</p><p class="sub">Postcards: ${esc(cnt.written)} of ${esc(cnt.total)} days written</p></div>
+        <div class="dayhead"><div><h2 style="font-size:var(--text-display)">${esc(city) || 'Where to?'}</h2><p>${dayIdx > -1 ? `Day ${dayIdx + 1}, ` : 'Other day, '}${dLong(date)}</p><p class="sub">Postcards: ${esc(cnt.written)} of ${esc(cnt.total)} ${cnt.total === 1 ? 'day' : 'days'} written</p></div>
           <div class="chips"><p class="pc-saved" id="pcsaved" role="status">${pcSavedHTML(e)}</p><button type="button" class="btn btn--quiet" data-act="print">Print postcards</button></div></div>
         <section class="box" aria-labelledby="h-pcq"><div class="sechead"><h3 id="h-pcq">${I('postcard')}How was today?</h3></div>
           <div class="pc-groups">${picks('pcsky', PC_SKY, ee.sky, 'Sky', 'pick up to 2')}${picks('pctemp', PC_TEMP, [ee.temp], 'Temperature')}${picks('pcmood', PC_MOOD, [ee.mood], 'Mood')}</div>
