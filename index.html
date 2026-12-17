@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-ozD1r9LQQ9lfqx1/0aHAOxAugBG3UMYH7OfbD99+/ZU=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-il/RUDpetDAUunAJcdVvgzTemjnYfTR5RtIwbtjvN/A=' https://cdnjs.cloudflare.com https://*.googleapis.com https://*.gstatic.com 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://cdnjs.cloudflare.com https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com https://*.ggpht.com; connect-src 'self' https://api.github.com https://photon.komoot.io https://en.wikipedia.org https://script.google.com https://script.googleusercontent.com https://*.googleapis.com https://*.gstatic.com https://maps.google.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Milo &amp; Miles</title>
 <meta name="description" content="Plan each trip day by day: places, hotels, flights, a map and spending.">
@@ -2782,6 +2782,7 @@ function scrItinerary(){
           ${plan.length ? `<ul class="ruled">${rows}</ul>` : `<p class="empty">Nothing planned yet. Add a place, or an activity such as a train or a check-in.</p>`}
           <p class="sub planhint">Stops with a time keep their time order. Drag the others anywhere, even between them.</p></section>
         <section class="box" aria-labelledby="h-st"><div class="sechead"><h3 id="h-st">${I('bed')}Where you stay</h3></div>${hotels.length ? `<ul class="ruled stays">${hotels.map(({ p, pi }) => itemHTML(p, i, pi)).join('')}</ul>` : '<p class="empty">No hotel yet. Add one with the button above.</p>'}</section>
+        ${daySpendHTML(t, d)}
       </div>
       ${mapAside()}
     </div></div>`;
@@ -2912,6 +2913,18 @@ function pcSavedHTML(e){
   let tm = ''; if(e && e.at){ const d = new Date(e.at); if(!isNaN(d)){ const iso = isoLocal(d); tm = `${dShort(iso)}${year(iso) === year(isoLocal(today())) ? '' : ' ' + year(iso)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } }
   return tm ? `${I('check','sm')}Saved · last edited ${esc(tm)}` : '';
 }
+// The day's spending, as on the postcard: the total, the 3 biggest costs and "N more". Postcards and Itinerary.
+function spendBodyHTML(t, sum){
+  if(!(sum.total > 0 || sum.top.length || sum.missing)) return `<p class="empty">Nothing in Budget for this day.</p>`;
+  return `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`;
+}
+// Itinerary: "What you spent" on this day, with a button that opens Budget's form with the day's date filled in.
+function daySpendHTML(t, d){
+  const dated = okDate(d.date);
+  const body = dated ? spendBodyHTML(t, pcSummary(t, d.date)) : `<p class="empty">Give this day a date (Edit day) to see what you spent.</p>`;
+  const add = dated ? `<button type="button" class="btn btn--quiet" data-act="spendadd" data-date="${esc(d.date)}">${I('plus','sm')}Add an expense</button>` : '';
+  return `<section class="box" aria-labelledby="h-isp"><div class="sechead"><h3 id="h-isp">${I('receipt')}What you spent</h3>${add}</div>${body}</section>`;
+}
 function scrPostcards(){
   const t = T();
   if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(true)}${noDaysHTML(t)}</div>`;
@@ -2927,9 +2940,7 @@ function scrPostcards(){
   const picks = (act, list, on, label, hint) => `<div class="pc-row"><span>${esc(label)}${hint ? ' · ' + esc(hint) : ''}</span><div class="pc-picks" role="group" aria-label="${esc(label)}">${list.map(([k, l]) => `<button type="button" class="pc-pick" data-act="${esc(act)}" data-k="${esc(k)}" aria-pressed="${on.includes(k)}">${I(({ pcsky:'w-', pctemp:'t-', pcmood:'m-' })[act] + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
   const sum = pcSummary(t, date);
   const stops = sum.stops.length ? `<ul class="pc-stops">${sum.stops.map(x => { const mk = x.markable && dayMarkable({ date }); return `<li class="k-${esc(x.kind)}${mk && x.went === 'no' ? ' skipped' : ''}"><span>${esc(x.time)}</span><span class="pc-d"></span><span>${esc(x.name)}</span>${mk ? wentBtns(x.went, x.ref.id !== undefined ? `data-id="${esc(x.ref.id)}"` : `data-day="${esc(x.ref.day)}" data-k="${esc(x.ref.k)}"`, x.name || 'this activity', 'sm') : ''}</li>`; }).join('')}</ul>` : `<p class="empty">Nothing in the Itinerary for this day.</p>`;
-  const spend = sum.total > 0 || sum.top.length || sum.missing
-    ? `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`
-    : `<p class="empty">Nothing in Budget for this day.</p>`;
+  const spend = spendBodyHTML(t, sum);
   const cnt = pcCount(t); const ee = e || { html:'', sky:[], temp:'', mood:'', hi:'' };
   return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(false, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
     <div class="pc-grid">
@@ -3526,6 +3537,13 @@ document.addEventListener('click', e => {
   const t = T();
   switch(a){
     case 'gotoday': { const h = findTodayTrip(); if(h){ openTrip(h.t.id, 'itinerary'); S.day = h.i; } } break;
+    // Itinerary's "Add an expense": Budget's form, with the day's date filled in. A half-typed new expense is
+    // kept; an expense being edited is let go, since this asks for a new one.
+    case 'spendadd': { const dt = el.dataset.date; if(!t || !okDate(dt)) return;
+      S.screen = 'budget'; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null;
+      if(S.editing || !S.draft || S.draft.trip !== t.id){ S.editing = null; S.expErr = null; S.draft = Object.assign(blankDraft(t, S.draft && S.draft.trip === t.id ? S.draft.cat : undefined), { trip:t.id }); }
+      S.draft.date = dt; render();
+      document.querySelector('[data-form="exp"]')?.scrollIntoView({ block:'center' }); document.getElementById('fdesc')?.focus({ preventScroll:true }); return; }
     case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); if(el.dataset.to === 'postcards' && t && t.kind === 'full') S.pcDate = pcPick(t); break;
     case 'syncbtn': if(sync.token){ syncNow(); return; } S.screen = 'settings'; window.scrollTo(0, 0); break;
     case 'syncnow': syncNow(); return;
