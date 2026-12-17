@@ -433,6 +433,13 @@ document.addEventListener('click', e => {
   const t = T();
   switch(a){
     case 'gotoday': { const h = findTodayTrip(); if(h){ openTrip(h.t.id, 'itinerary'); S.day = h.i; } } break;
+    // Itinerary's "Add an expense": Budget's form, with the day's date filled in. A half-typed new expense is
+    // kept; an expense being edited is let go, since this asks for a new one.
+    case 'spendadd': { const dt = el.dataset.date; if(!t || !okDate(dt)) return;
+      S.screen = 'budget'; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null;
+      if(S.editing || !S.draft || S.draft.trip !== t.id){ S.editing = null; S.expErr = null; S.draft = Object.assign(blankDraft(t, S.draft && S.draft.trip === t.id ? S.draft.cat : undefined), { trip:t.id }); }
+      S.draft.date = dt; render();
+      document.querySelector('[data-form="exp"]')?.scrollIntoView({ block:'center' }); document.getElementById('fdesc')?.focus({ preventScroll:true }); return; }
     case 'nav': S.screen = el.dataset.to; S.dialog = null; S.picking = null; S.mapFull = false; S.fpFull = false; S.mapFocus = S.mapPopup = null; window.scrollTo(0, 0); if(el.dataset.to === 'postcards' && t && t.kind === 'full') S.pcDate = pcPick(t); break;
     case 'syncbtn': if(sync.token){ syncNow(); return; } S.screen = 'settings'; window.scrollTo(0, 0); break;
     case 'syncnow': syncNow(); return;

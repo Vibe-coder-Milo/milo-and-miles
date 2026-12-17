@@ -370,6 +370,7 @@ function scrItinerary(){
           ${plan.length ? `<ul class="ruled">${rows}</ul>` : `<p class="empty">Nothing planned yet. Add a place, or an activity such as a train or a check-in.</p>`}
           <p class="sub planhint">Stops with a time keep their time order. Drag the others anywhere, even between them.</p></section>
         <section class="box" aria-labelledby="h-st"><div class="sechead"><h3 id="h-st">${I('bed')}Where you stay</h3></div>${hotels.length ? `<ul class="ruled stays">${hotels.map(({ p, pi }) => itemHTML(p, i, pi)).join('')}</ul>` : '<p class="empty">No hotel yet. Add one with the button above.</p>'}</section>
+        ${daySpendHTML(t, d)}
       </div>
       ${mapAside()}
     </div></div>`;
@@ -500,6 +501,18 @@ function pcSavedHTML(e){
   let tm = ''; if(e && e.at){ const d = new Date(e.at); if(!isNaN(d)){ const iso = isoLocal(d); tm = `${dShort(iso)}${year(iso) === year(isoLocal(today())) ? '' : ' ' + year(iso)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } }
   return tm ? `${I('check','sm')}Saved · last edited ${esc(tm)}` : '';
 }
+// The day's spending, as on the postcard: the total, the 3 biggest costs and "N more". Postcards and Itinerary.
+function spendBodyHTML(t, sum){
+  if(!(sum.total > 0 || sum.top.length || sum.missing)) return `<p class="empty">Nothing in Budget for this day.</p>`;
+  return `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`;
+}
+// Itinerary: "What you spent" on this day, with a button that opens Budget's form with the day's date filled in.
+function daySpendHTML(t, d){
+  const dated = okDate(d.date);
+  const body = dated ? spendBodyHTML(t, pcSummary(t, d.date)) : `<p class="empty">Give this day a date (Edit day) to see what you spent.</p>`;
+  const add = dated ? `<button type="button" class="btn btn--quiet" data-act="spendadd" data-date="${esc(d.date)}">${I('plus','sm')}Add an expense</button>` : '';
+  return `<section class="box" aria-labelledby="h-isp"><div class="sechead"><h3 id="h-isp">${I('receipt')}What you spent</h3>${add}</div>${body}</section>`;
+}
 function scrPostcards(){
   const t = T();
   if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(true)}${noDaysHTML(t)}</div>`;
@@ -515,9 +528,7 @@ function scrPostcards(){
   const picks = (act, list, on, label, hint) => `<div class="pc-row"><span>${esc(label)}${hint ? ' · ' + esc(hint) : ''}</span><div class="pc-picks" role="group" aria-label="${esc(label)}">${list.map(([k, l]) => `<button type="button" class="pc-pick" data-act="${esc(act)}" data-k="${esc(k)}" aria-pressed="${on.includes(k)}">${I(({ pcsky:'w-', pctemp:'t-', pcmood:'m-' })[act] + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
   const sum = pcSummary(t, date);
   const stops = sum.stops.length ? `<ul class="pc-stops">${sum.stops.map(x => { const mk = x.markable && dayMarkable({ date }); return `<li class="k-${esc(x.kind)}${mk && x.went === 'no' ? ' skipped' : ''}"><span>${esc(x.time)}</span><span class="pc-d"></span><span>${esc(x.name)}</span>${mk ? wentBtns(x.went, x.ref.id !== undefined ? `data-id="${esc(x.ref.id)}"` : `data-day="${esc(x.ref.day)}" data-k="${esc(x.ref.k)}"`, x.name || 'this activity', 'sm') : ''}</li>`; }).join('')}</ul>` : `<p class="empty">Nothing in the Itinerary for this day.</p>`;
-  const spend = sum.total > 0 || sum.top.length || sum.missing
-    ? `<div class="pc-spend"><p class="pc-total">${fmt(t.baseCurrency, sum.total)}</p>${sum.top.length ? `<ul>${sum.top.map(x => `<li><span>${esc(x.desc)}</span><span>${fmt(t.baseCurrency, x.amount)}</span></li>`).join('')}${sum.more && sum.more.count ? `<li><span>${esc(sum.more.count)} more</span><span>${fmt(t.baseCurrency, sum.more.amount)}</span></li>` : ''}</ul>` : ''}${sum.missing ? `<p class="sub">${esc(sum.missing)} ${sum.missing === 1 ? 'expense is' : 'expenses are'} left out until you add an exchange rate.</p>` : ''}</div>`
-    : `<p class="empty">Nothing in Budget for this day.</p>`;
+  const spend = spendBodyHTML(t, sum);
   const cnt = pcCount(t); const ee = e || { html:'', sky:[], temp:'', mood:'', hi:'' };
   return `<div class="screen it-screen" style="gap:var(--space-xl)">${syncBanner()}${pageHead(false, `<nav class="daystrip" aria-label="Days">${tabs}</nav>`)}
     <div class="pc-grid">
