@@ -281,6 +281,7 @@ function render(){
   applyPrefs();
   if(S.gate){ app.innerHTML = gateHTML(); document.title = 'Milo & Miles'; if(!document.activeElement || document.activeElement === document.body) document.querySelector('.gate input, .gate .gate-main')?.focus(); return; }
   if(!T() && S.screen !== 'settings') S.screen = 'home';
+  S.drawnDay = isoLocal(today());
   if(S.screen === 'postcards' && T() && T().kind !== 'full') S.screen = 'overview';
   const scr = { home:scrHome, overview:scrOverview, itinerary:scrItinerary, budget:scrBudget, postcards:scrPostcards, settings:scrSettings }[S.screen]();
   Object.values(MAPS).forEach(M => { if(M && M.el.parentNode) M.el.remove(); });
@@ -828,14 +829,21 @@ if(vaultOn()){ S.gate = 'unlock'; render(); }
 else { loadLibrary(); if(dev.lock === 'skipped' || dev.lock === 'on') startApp(); else { S.gate = 'setup'; render(); } }
 bioAvailable().then(v => { S.bioAvail = v; if(S.screen === 'settings' || S.gate) render(); });
 window.addEventListener('pagehide', saveNow);
+// Countdowns, "Today" and the days counted so far are worked out when the page is drawn. An app left open
+// overnight, or brought back days later, draws again once the date has moved on (never mid-typing or mid-drag).
+function redrawIfNewDay(){
+  if(S.gate || !S.drawnDay || S.drawnDay === isoLocal(today()) || S.dialog || drag || document.activeElement?.matches(TYPING_SEL)) return;
+  render();
+}
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){ saveNow(); if(sync.token && Object.values(sync.meta).some(m => m.dirty)) syncNow(); }
-  else if(sync.token) syncNow();
+  else { redrawIfNewDay(); if(sync.token) syncNow(); }
 });
+window.addEventListener('pageshow', e => { if(e.persisted) redrawIfNewDay(); });
 window.addEventListener('online', () => { if(sync.token) syncNow(); });
 window.addEventListener('offline', () => { if(sync.token){ S.syncState = 'offline'; paintSync(); } });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { Object.values(MAPS).forEach(M => { if(M && M.el.isConnected) M.resize(); }); }, 150); });
-setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches(TYPING_SEL)) paintSync(); }, 60000);
+setInterval(() => { if(document.visibilityState === 'visible' && !S.dialog && !document.activeElement.matches(TYPING_SEL)){ paintSync(); redrawIfNewDay(); } }, 60000);
 // While the app is open, check every two minutes for changes made on your other devices.
 setInterval(() => { if(sync.token && !S.gate && document.visibilityState === 'visible' && navigator.onLine && !syncing) syncNow(); }, SYNC_CHECK);
 if('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
