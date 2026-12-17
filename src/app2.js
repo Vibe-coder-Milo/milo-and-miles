@@ -227,7 +227,7 @@ function footHTML(){
       <div class="fp-stat main"><span class="sub">Countries<span class="wide"> lit up</span></span><p class="fp-num"><b>${fp.countries}</b><span>/ 195</span></p><div class="fp-bar" role="img" aria-label="${fp.countries} of 195 countries"><span style="width:${pct}%"></span></div>${upLine(fp.upCountries)}</div>
       <div class="fp-stat main"><span class="sub">Regions<span class="wide"> lit up</span></span><p class="fp-num"><b>${fp.regions}</b></p>${upLine(fp.upRegions)}</div>
       <div class="fp-stat"><span class="sub">Cities</span><p class="fp-num"><b>${fp.cities}</b></p></div>
-      <div class="fp-stat"><span class="sub">Days<span class="wide"> travelled</span></span><p class="fp-num"><b>${fp.days}</b></p></div>
+      <div class="fp-stat"><span class="sub">Days<span class="wide"> on the road</span></span><p class="fp-num"><b>${fp.days}</b></p></div>
       <div class="fp-stat"><span class="sub">Trips</span><p class="fp-num"><b>${fp.trips}</b></p></div>
     </div>
     <div class="fp-stage ${S.fpFull ? 'fpfull' : ''}" ${S.fpFull ? 'role="dialog" aria-modal="true" aria-labelledby="fpfull-h"' : ''}>
