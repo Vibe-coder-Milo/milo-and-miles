@@ -517,9 +517,9 @@ document.addEventListener('click', e => {
     case 'savepast': {
       const f = S.pastForm; const cs = f.cities.split(',').map(s => s.trim()).filter(Boolean);
       if(!f.name.trim() || !okDate(f.from) || !cs.length){ S.addErr = 'Add a name, a first day and at least one city.'; break; }
-      const tr = Object.assign(defaultTrip(), { tripName:f.name.trim(), kind:'maponly', start:f.from, end:okDate(f.to) && f.to >= f.from ? f.to : f.from, cities:cs.map(c => { const g = library.cityCache[c.toLowerCase()]; return g && !g.miss && g.name ? g.name : c; }) });
+      const tr = Object.assign(defaultTrip(), { tripName:f.name.trim(), kind:'maponly', start:f.from, end:okDate(f.to) && f.to >= f.from ? f.to : f.from, ...(f.who ? { who:f.who } : {}), cities:cs.map(c => { const g = library.cityCache[c.toLowerCase()]; return g && !g.miss && g.name ? g.name : c; }) });
       library.trips[tr.id] = tr; changed(tr);
-      S.pastForm = { name:'', from:'', to:'', cities:'' }; S.dialog = null; S.addErr = null; S.screen = 'home'; announce(`Added ${tr.tripName}. ${cs.join(' and ')} now on your map`); window.scrollTo(0, 0);
+      S.pastForm = { name:'', from:'', to:'', cities:'', who:'' }; S.dialog = null; S.addErr = null; S.screen = 'home'; announce(`Added ${tr.tripName}. ${cs.join(' and ')} now on your map`); window.scrollTo(0, 0);
     } break;
     case 'planfull': { const ds = datesBetween(t.start, t.end); t.days = (ds.length ? ds : ['']).map(newDay); t.days.forEach(d => { d.city = t.cities[0] || ''; }); t.kind = 'full'; changed(); S.screen = 'itinerary'; S.day = 0; } break;
     case 'firstday': { const v = document.getElementById('firstday').value; t.days.push(newDay(okDate(v) ? v : '')); changed(); S.screen = 'itinerary'; S.day = 0; } break;
@@ -530,6 +530,9 @@ document.addEventListener('click', e => {
     case 'import': document.getElementById('importFile').click(); return;
     case 'edititem': S.editItem = el.dataset.id; S.editTime = null; break;
     case 'doneitem': S.editItem = null; break;
+    case 'setwho': { const v = el.dataset.v; if(!WHO.some(([k]) => k === v)) break; if(t.who === v) delete t.who; else t.who = v; changed(); announce(t.who ? `Marked as ${whoLabel(t.who)}` : 'Who went cleared'); } break;
+    case 'pastwho': { const v = el.dataset.v; if(!WHO.some(([k]) => k === v)) break; S.pastForm.who = S.pastForm.who === v ? '' : v; } break;
+    case 'whofilter': S.whoFilter = WHO.some(([k]) => k === el.dataset.v) ? el.dataset.v : ''; break;
     case 'pcat': { const f = findPlace(el.dataset.id); f.p.category = el.dataset.c; changed(); } break;
     case 'editday': S.editDay = !S.editDay; break;
     case 'doneday': S.editDay = false; break;

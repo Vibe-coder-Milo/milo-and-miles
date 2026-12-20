@@ -436,3 +436,19 @@ input.input[type="date"]::-webkit-datetime-edit, input.input[type="time"]::-webk
 /* Wide expense list: every column sits in the middle of the row, level with the Edit and Delete buttons,
    instead of the date and amounts hugging the top of a two-line row. */
 @media (min-width: 56.01rem) { .ledger td { vertical-align: middle; } }
+
+/* ===== who went: work trip, solo, with family ===== */
+.whorow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.whorow .seg, .whofilter { flex-wrap: wrap; }
+.whorow .seg button, .whofilter button { display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 40px; }
+.dialog .whorow { margin-bottom: var(--space-sm); }
+.whofilter { margin-bottom: var(--space-md); }
+.whofilter .n { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.whotag { display: flex; align-items: center; gap: var(--space-2xs); width: fit-content; margin-top: var(--space-2xs); padding: 1px var(--space-xs) 1px 6px; border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-xs); white-space: nowrap; }
+.whotag .ic { width: 14px; height: 14px; }
+.whotag.w-work { color: var(--color-ink); }
+.whotag.w-family { color: var(--color-accent-strong); }
+/*@dark*/
+:dark .whotag { background: oklch(30% 0.05 283); }
+:dark .whotag.w-family { color: oklch(85% 0.12 168); }
+/*@end*/

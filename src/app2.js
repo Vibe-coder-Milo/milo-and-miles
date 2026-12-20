@@ -27,6 +27,11 @@ function pageHead(showSpent = false, extra = ''){
     <dl class="meta"><div><dt>Dates</dt><dd>${range(tripStart(t), tripEnd(t))}</dd></div><div><dt>Days</dt><dd>${t.kind === 'full' ? t.days.length : tripLen(t)}</dd></div>${showSpent ? `<div><dt>Spent</dt><dd>${fmt(t.baseCurrency, tt.all)}</dd></div>` : ''}</dl></header>${extra}</div>`;
 }
 const tripLabel = t => t.tripName || 'Untitled trip';
+// Who the trip was with: a work trip, solo, or with family. Picked on the Overview; tap the chosen one again to clear it.
+function whoPicker(sel, act, id){
+  return `<div class="whorow"><span class="sub" id="${esc(id)}">Who went</span><div class="seg" role="group" aria-labelledby="${esc(id)}">${WHO.map(([k, l]) => `<button type="button" data-act="${esc(act)}" data-v="${esc(k)}" aria-pressed="${sel === k}">${I('who-' + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
+}
+const whoTag = t => t.who ? `<span class="whotag w-${esc(t.who)}">${I('who-' + t.who, 'sm')}${esc(whoLabel(t.who))}</span>` : '';
 
 /* ===== Home ===== */
 function scrHome(){
@@ -39,12 +44,17 @@ function scrHome(){
   // The trip you're on comes first, then newest first.
   const isLive = t => !!(now && now.t === t);
   const sorted = trips.slice().sort((a, b) => (isLive(b) - isLive(a)) || (tripStart(b) || '9999').localeCompare(tripStart(a) || '9999'));
-  const rows = sorted.map(t => {
+  // Filter the list by who went. The chips only show once some trip has it set.
+  const whoN = k => trips.filter(t => t.who === k && !t.olderCopy).length;
+  const anyWho = WHO.some(([k]) => whoN(k));
+  const wf = anyWho && WHO.some(([k]) => k === S.whoFilter) ? S.whoFilter : '';
+  const whoChips = anyWho ? `<div class="seg whofilter" role="group" aria-label="Show trips">${[['', 'All', trips.filter(t => !t.olderCopy).length]].concat(WHO.map(([k, l]) => [k, l, whoN(k)])).map(([k, l, n]) => `<button type="button" data-act="whofilter" data-v="${esc(k)}" aria-pressed="${wf === k}">${k ? I('who-' + k, 'sm') : ''}${esc(l)} <span class="n">${esc(n)}</span></button>`).join('')}</div>` : '';
+  const rows = sorted.filter(t => !wf || t.who === wf).map(t => {
     const st = tripStart(t), en = tripEnd(t);
     const live = now && now.t === t; const up = isUpcoming(t); const done = isPast(t);
     const status = live ? 'Travelling now' : up ? `Starts ${startsIn(daysUntil(st))}` : done ? (t.kind === 'maponly' ? 'Map-only' : `${I('check','sm')}Done`) : okDate(st) ? 'Travelling now' : 'Being planned';
     const len = tripLen(t);
-    return `<tr><td><button type="button" class="row-open" data-act="opentrip" data-id="${esc(t.id)}">${esc(tripLabel(t))}</button></td><td class="num">${range(st, en)}${len ? `<br><span class="sub">${len} ${len === 1 ? 'day' : 'days'}</span>` : ''}</td><td>${tripCities(t).map(esc).join(', ') || '<span class="sub">No towns yet</span>'}</td><td><span class="status ${done ? 'done' : 'now'}">${status}</span></td>
+    return `<tr><td><button type="button" class="row-open" data-act="opentrip" data-id="${esc(t.id)}">${esc(tripLabel(t))}</button>${whoTag(t)}</td><td class="num">${range(st, en)}${len ? `<br><span class="sub">${len} ${len === 1 ? 'day' : 'days'}</span>` : ''}</td><td>${tripCities(t).map(esc).join(', ') || '<span class="sub">No towns yet</span>'}</td><td><span class="status ${done ? 'done' : 'now'}">${status}</span></td>
       <td><button type="button" class="iconbtn" data-act="askdeltrip" data-id="${esc(t.id)}" aria-label="Delete ${esc(tripLabel(t))}">${I('trash')}</button></td></tr>`;
   }).join('');
   return `<div class="screen">${syncBanner()}${band}
@@ -52,7 +62,7 @@ function scrHome(){
       ${footHTML()}
     </section>
     <section class="box" aria-labelledby="h-trips"><div class="sechead"><h2 id="h-trips">${I('plane')}Your trips</h2><div class="chips"><button type="button" class="btn" data-act="dialog" data-d="past">${I('plus','sm')}Add a past trip</button><button type="button" class="btn btn--primary" data-act="dialog" data-d="newtrip">${I('plus','sm')}New trip</button></div></div>
-      ${trips.length ? `<div class="tablewrap"><table class="trips"><thead><tr><th scope="col">Trip</th><th scope="col">Dates</th><th scope="col">Cities</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Delete</span></th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${whoChips}${trips.length ? `<div class="tablewrap"><table class="trips"><thead><tr><th scope="col">Trip</th><th scope="col">Dates</th><th scope="col">Cities</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Delete</span></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="sub" style="margin-top:var(--space-md)">Map-only trips just pin their cities. Open one to plan it day by day.</p>`
       : `<p class="empty">No trips yet. Start a new one, or add past trips so they show on the map. Moving from another device? Load a backup in <button type="button" class="link" data-act="nav" data-to="settings">Settings</button>.</p>`}
     </section></div>`;
@@ -113,7 +123,7 @@ function pcCard(t){
 }
 function scrOverview(){
   const t = T(); const ti = tripDayIndex(t);
-  if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead()}${t.expenses.length ? spendSummary(t) : ''}${noDaysHTML(t)}</div>`;
+  if(!t.days.length) return `<div class="screen">${syncBanner()}${pageHead(false, whoPicker(t.who, 'setwho', 'who-l'))}${t.expenses.length ? spendSummary(t) : ''}${noDaysHTML(t)}</div>`;
   const days = t.days.map((d, i) => {
     const hotels = [...new Set(d.places.filter(p => p.type === 'hotel').map(p => p.name))];
     const plan = planOf(d);
@@ -139,7 +149,7 @@ function scrOverview(){
       <div class="ov-move"><button type="button" class="btn btn--quiet daymove" data-act="moveday" data-i="${esc(i)}" data-d="-1" aria-label="Move Day ${i + 1} earlier" ${i === 0 ? 'disabled' : ''}>${I('up','sm')}<span class="lbl">Earlier</span></button><button type="button" class="btn btn--quiet daymove" data-act="moveday" data-i="${esc(i)}" data-d="1" aria-label="Move Day ${i + 1} later" ${i === t.days.length - 1 ? 'disabled' : ''}>${I('down','sm')}<span class="lbl">Later</span></button></div>
     </li>`;
   }).join('');
-  return `<div class="screen">${syncBanner()}${pageHead()}
+  return `<div class="screen">${syncBanner()}${pageHead(false, whoPicker(t.who, 'setwho', 'who-l'))}
     <div class="ov-top">${spendSummary(t)}${pcCard(t)}</div>
     ${tripMapPanel('ov')}
     <section aria-labelledby="h-days"><div class="sechead"><h2 id="h-days">Day by day</h2><button type="button" class="btn btn--quiet" data-act="print">${I('print','sm')}Save as PDF</button></div>
@@ -656,6 +666,7 @@ function dialogHTML(){
       <div class="grid2"><div class="field"><label for="pfrom">First day</label><input id="pfrom" type="date" class="input" data-pf="from" value="${esc(f.from)}"></div><div class="field"><label for="pto">Last day</label><input id="pto" type="date" class="input" data-pf="to" value="${esc(f.to)}"></div></div>
       <div class="field"><label for="pcities">Cities</label><input id="pcities" class="input" data-pf="cities" value="${esc(f.cities)}" placeholder="Hong Kong, Shanghai" aria-describedby="pc-help"><span class="help" id="pc-help">Separate cities with commas.</span></div>
       <div id="pcheck">${pastCheckHTML(cs)}</div>
+      ${whoPicker(f.who || '', 'pastwho', 'pwho-l')}
       ${S.addErr ? `<p class="formerr" role="alert">${I('alert','sm')}${esc(S.addErr)}</p>` : ''}
       <div><button type="button" class="btn btn--primary" data-act="savepast">Add to my map</button></div>`);
   }

@@ -184,6 +184,7 @@ function migrateState(t){
   t.rates = {}; CURS.forEach(c => { const r = num0(rates[c]); if(r && r > 0) t.rates[c] = r; });
   if(typeof t.budgetTarget !== 'number' || !Number.isFinite(t.budgetTarget)) t.budgetTarget = null;
   if(t.kind !== 'maponly') t.kind = 'full';
+  if(!WHO.some(([k]) => k === t.who)) delete t.who; // 'work', 'solo' or 'family'; anything else is dropped
   t.cities = Array.isArray(t.cities) ? t.cities.filter(c => typeof c === 'string' && c.trim()) : [];
   if(!okDate(t.start)) t.start = '';
   if(!okDate(t.end)) t.end = '';
@@ -397,6 +398,9 @@ function pcSummary(t, date){
 }
 // "Did I go?" marks: p.went / l.went is 'yes' or 'no' on a sight, food stop or activity; absent = unmarked.
 const WENT = ['yes', 'no'];
+// Who a trip was with. Kept on the trip as `who`; left off when it isn't set.
+const WHO = [['work','Work trip'],['solo','Solo'],['family','With family']];
+const whoLabel = v => (WHO.find(([k]) => k === v) || [])[1] || '';
 // Marks show only on a day that is today or earlier.
 const dayMarkable = d => !!d && okDate(d.date) && d.date <= isoLocal(today());
 // The quiet icon pair. attrs is pre-escaped attribute text naming the stop (data-id, or data-day and data-k).
@@ -481,7 +485,7 @@ const S = {
   addType:'activity', addCat:'attraction', addMode:'search', q:'', results:null, searching:false, picked:null, link:'', linkRes:null,
   addDay:null, hFrom:null, hTo:null, fName:'', fDep:'', fArr:'', addNote:'', wiki:null, sTime:'', sWhat:'',
   draft:null, editing:null, editDay:false, scrollDay:false, editTime:null, undo:null, editItem:null, expErr:null, addErr:null,
-  hlCity:null, confirm:null, gate:null, lockBusy:false, bioAvail:false, bioErr:null, pastForm:{ name:'', from:'', to:'', cities:'' }, newTrip:{ name:'', from:'', to:'' }, saveFail:false,
+  hlCity:null, confirm:null, gate:null, lockBusy:false, bioAvail:false, bioErr:null, pastForm:{ name:'', from:'', to:'', cities:'', who:'' }, whoFilter:'', newTrip:{ name:'', from:'', to:'' }, saveFail:false,
 };
 
 /* ===== Google Places (needs the key in Settings) and free search fallbacks ===== */
@@ -1213,9 +1217,12 @@ function importBackup(text){
   else if(parsed && Array.isArray(parsed.days)) list = [parsed];
   list = list.filter(x => x && typeof x === 'object' && (Array.isArray(x.days) || x.kind === 'maponly'));
   if(!list.length){ toast('This file doesn\'t look like a trip backup.'); return; }
-  let last = null;
-  list.forEach(x => { const t = migrateState(Object.assign(defaultTrip(), x, { id:uid() })); if(!t.tripName) t.tripName = 'Imported trip'; library.trips[t.id] = t; syncMeta(t.id).dirty = true; last = t; });
-  library.activeTripId = last.id; S.day = 0; S.screen = list.length === 1 ? 'overview' : 'home';
+  // A trip already here with the same name and dates is the same trip loaded before, so it isn't added twice.
+  const sameAs = t => Object.values(library.trips).some(o => !o.olderCopy && o.tripName === t.tripName && tripStart(o) === tripStart(t) && tripEnd(o) === tripEnd(t));
+  let last = null, added = 0, skipped = 0;
+  list.forEach(x => { const t = migrateState(Object.assign(defaultTrip(), x, { id:uid() })); if(!t.tripName) t.tripName = 'Imported trip'; if(sameAs(t)){ skipped++; return; } library.trips[t.id] = t; syncMeta(t.id).dirty = true; last = t; added++; });
+  if(!last){ toast(skipped === 1 ? 'That trip is already here.' : 'Those trips are already here.'); return; }
+  library.activeTripId = last.id; S.day = 0; S.screen = added === 1 ? 'overview' : 'home';
   saveNow(); syncSoon(3000); render(); window.scrollTo(0, 0);
-  announce(list.length === 1 ? `Loaded ${last.tripName}` : `Loaded ${list.length} trips`);
+  announce((added === 1 ? `Loaded ${last.tripName}` : `Loaded ${added} trips`) + (skipped ? `. ${skipped} already here, so skipped` : ''));
 }
