@@ -272,12 +272,28 @@ function loadLibrary(){
   }
   library = migrateLibrary(lib);
 }
+// Where each city on the home map is, as looked up (or a remembered miss). Kept per device, and carried in
+// "Download all trips" so a loaded backup lights the map straight away. Every entry is rebuilt from checked
+// parts, so a file can't slip in anything else.
+function cleanCityEntry(x){
+  if(!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const v = x.v === 2 ? 2 : 1;
+  if(x.miss === true) return Number.isFinite(x.at) ? { miss:true, at:x.at, v } : null;
+  if(typeof x.lat !== 'number' || typeof x.lon !== 'number' || !(Math.abs(x.lat) <= 90) || !(Math.abs(x.lon) <= 180)) return null;
+  const txt = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 100) : '';
+  return { lat:x.lat, lon:x.lon, country:txt(x.country), cc:/^[A-Z]{2}$/.test(x.cc) ? x.cc : '', state:txt(x.state), name:txt(x.name), v };
+}
+function cleanCityCache(c){
+  const out = {}; if(!c || typeof c !== 'object' || Array.isArray(c)) return out;
+  Object.keys(c).forEach(k => { if(typeof k !== 'string' || !k.trim() || k.length > 100 || k !== k.toLowerCase() || k === '__proto__') return; const e = cleanCityEntry(c[k]); if(e) out[k] = e; });
+  return out;
+}
 // The same for the whole library (every trip plus the shared settings).
 function migrateLibrary(lib){
   if(!lib || typeof lib !== 'object') lib = {};
   if(!lib.trips || typeof lib.trips !== 'object') lib.trips = {};
   SHARED_KEYS.forEach(k => { lib[k] = cleanShared(k, lib[k]); });
-  if(!lib.cityCache || typeof lib.cityCache !== 'object' || Array.isArray(lib.cityCache)) lib.cityCache = {};
+  lib.cityCache = cleanCityCache(lib.cityCache);
   if(!lib.usage || typeof lib.usage !== 'object') lib.usage = {};
   if(lib.apiUsage && lib.apiUsage.month){ lib.usage[dev.id] = Object.assign({}, lib.apiUsage); delete lib.apiUsage; }
   lib.usage = cleanUsage(lib.usage);
@@ -691,8 +707,13 @@ function cityUnit(name, pt){
   const g = library.cityCache[name.toLowerCase()];
   // (Hong Kong and Macau count as China, so their own areas stay when the search says CN.)
   if(g && g.cc && (!u || (COUNTS_AS[u.cc] || u.cc) !== (COUNTS_AS[g.cc] || g.cc))){ const own = WM.units.filter(x => x.cc === g.cc); if(own.length === 1) u = own[0]; else if(own.length) u = unitAt(pt.lat, pt.lon, 60, own) || u; }
+  // The search's own region name wins over a point near a border, when the map has a region of that name in that
+  // country (the simplified coastlines can put a seaside city like Yokohama in the region next door).
+  const st = regionName(g && g.state);
+  if(st && g.cc){ const hit = WM.units.find(x => x.cc === g.cc && regionName(x.n) === st); if(hit) u = hit; }
   const k = u ? u.k : null; footCache.set(key, k); return k;
 }
+const regionName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ (prefecture|province|state|region|metropolis)$/, '').trim();
 const COUNTS_AS = { HK:'CN', MO:'CN' }; // for the country count
 function footprint(){
   // Older copies are left out, and a day covered by two trips (a map-only trip and a planned one) counts once.
@@ -1208,7 +1229,11 @@ function download(name, data){
 const slug = s => (s || 'trip').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'trip';
 function exportTrip(t){ download(slug(t.tripName) + '-backup.json', t); }
 // Keys and tokens never go into a downloaded file.
-function exportAll(){ download(`milo-and-miles-all-trips-${isoLocal(today())}.json`, { app:'milo-and-miles', version:2, exportedAt:new Date().toISOString(), trips:Object.values(library.trips) }); }
+function exportAll(){
+  // Where the trips' cities are, so the map lights up on the device that loads the file without looking them up again.
+  const cities = {}; Object.values(library.trips).forEach(t => tripCities(t).forEach(c => { const k = c.toLowerCase(); const g = library.cityCache[k]; if(g && !g.miss) cities[k] = g; }));
+  download(`milo-and-miles-all-trips-${isoLocal(today())}.json`, { app:'milo-and-miles', version:2, exportedAt:new Date().toISOString(), trips:Object.values(library.trips), cityCache:cities });
+}
 function importBackup(text){
   let parsed; try{ parsed = JSON.parse(text); }catch(e){ toast('Could not read that file. Pick a backup downloaded from Milo & Miles or Trip Tracker.'); return; }
   let list = [];
@@ -1217,11 +1242,15 @@ function importBackup(text){
   else if(parsed && Array.isArray(parsed.days)) list = [parsed];
   list = list.filter(x => x && typeof x === 'object' && (Array.isArray(x.days) || x.kind === 'maponly'));
   if(!list.length){ toast('This file doesn\'t look like a trip backup.'); return; }
+  // City places carried in the file fill in any this device hasn't found yet (what it has already found stays).
+  let cityAdds = 0;
+  Object.entries(cleanCityCache(parsed.cityCache)).forEach(([k, g]) => { const have = library.cityCache[k]; if(!g.miss && (!have || have.miss)){ library.cityCache[k] = g; cityAdds++; } });
+  if(cityAdds){ footCache.clear(); if(!FPP.user) FPV = null; }
   // A trip already here with the same name and dates is the same trip loaded before, so it isn't added twice.
   const sameAs = t => Object.values(library.trips).some(o => !o.olderCopy && o.tripName === t.tripName && tripStart(o) === tripStart(t) && tripEnd(o) === tripEnd(t));
   let last = null, added = 0, skipped = 0;
   list.forEach(x => { const t = migrateState(Object.assign(defaultTrip(), x, { id:uid() })); if(!t.tripName) t.tripName = 'Imported trip'; if(sameAs(t)){ skipped++; return; } library.trips[t.id] = t; syncMeta(t.id).dirty = true; last = t; added++; });
-  if(!last){ toast(skipped === 1 ? 'That trip is already here.' : 'Those trips are already here.'); return; }
+  if(!last){ toast((skipped === 1 ? 'That trip is already here.' : 'Those trips are already here.') + (cityAdds ? ' Their cities are now on your map.' : '')); if(cityAdds){ saveNow(); render(); } return; }
   library.activeTripId = last.id; S.day = 0; S.screen = added === 1 ? 'overview' : 'home';
   saveNow(); syncSoon(3000); render(); window.scrollTo(0, 0);
   announce((added === 1 ? `Loaded ${last.tripName}` : `Loaded ${added} trips`) + (skipped ? `. ${skipped} already here, so skipped` : ''));
