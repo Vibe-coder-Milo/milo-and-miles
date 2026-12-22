@@ -88,6 +88,10 @@ a.btn { text-decoration: none; }
 .fp-u.u { fill: color-mix(in oklab, var(--color-upcoming) 14%, var(--color-map-land)); stroke: var(--color-upcoming); stroke-width: 1.6; cursor: pointer; }
 .fp-map.z2 .fp-u.v { stroke: var(--color-map-land); }
 .fp-u.hl { stroke: var(--color-ink) !important; stroke-width: 2; }
+.fp-halo, .fp-dot { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fp-halo { stroke: var(--color-map-land); stroke-width: 9px; pointer-events: none; }
+.fp-dot { stroke: var(--color-ink); stroke-width: 5.5px; cursor: pointer; }
+.fp-dot.u { stroke: var(--color-upcoming); }
 .fp-b { fill: none; stroke: var(--color-map-edge); stroke-width: 0.9; vector-effect: non-scaling-stroke; stroke-linejoin: round; pointer-events: none; }
 @media (hover: hover) { .fp-u.v:hover, .fp-u.u:hover { filter: brightness(1.12); } }
 .fp-lab { position: absolute; transform: translate(-50%, -50%); font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--color-muted); text-shadow: 0 0 3px var(--color-map-land), 0 0 2px var(--color-map-land); }

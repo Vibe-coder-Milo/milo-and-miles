@@ -7,7 +7,7 @@ Run: python3 src/build.py   (from the repo root or from src/)
   writes it out twice: for "Automatic" when the device is in dark mode, and for "Dark" picked in Settings.
   /*@light*/ ... /*@end*/ with ":light" works the same way for light mode.
 - app.js, app2.js, app3.js: the app, in that order.
-- helper.gs: the short-link reader script shown in Settings. world2.json: the footprint map.
+- helper.gs: the short-link reader script shown in Settings. world2.json: the footprint map, made by mkworld.py.
 """
 import base64, hashlib, json, os, re
 here = os.path.dirname(os.path.abspath(__file__))

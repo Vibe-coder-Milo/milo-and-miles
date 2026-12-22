@@ -256,14 +256,19 @@ function mountFoot(){
   if(!FPSVG){
     const ns = 'http://www.w3.org/2000/svg';
     FPSVG = document.createElementNS(ns, 'svg'); FPSVG.setAttribute('id', 'fpsvg'); FPSVG.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    FPSVG.innerHTML = `<rect class="fp-sea" x="-4000" y="-4000" width="12000" height="10000"/><g>${WM.units.map(u => `<path class="fp-u" d="${u.d}" data-act="fpu" data-k="${esc(u.k)}"/>`).join('')}</g><path class="fp-b" d="${WM.borders}"/>`;
+    FPSVG.innerHTML = `<rect class="fp-sea" x="-4000" y="-4000" width="12000" height="10000"/><g transform="scale(${1 / (WM.q || 1)})"><g>${WM.units.map(u => `<path class="fp-u" d="${u.d}" data-act="fpu" data-k="${esc(u.k)}"/>`).join('')}</g><path class="fp-b" d="${WM.bordersD}"/></g><g class="fp-dots"></g>`;
   }
   slot.appendChild(FPSVG);
-  const sig = JSON.stringify(Object.entries(S.fp.lit).map(([k, v]) => [k, v.past]).concat([S.hlRegion]));
+  const sig = JSON.stringify(Object.entries(S.fp.lit).map(([k, v]) => [k, v.past]).concat([S.hlRegion], S.fp.dots.map(d => [d.x.toFixed(1), d.y.toFixed(1), d.past])));
   if(sig !== FPLIT){
     FPLIT = sig;
     FPSVG.querySelectorAll('.fp-u.v, .fp-u.u, .fp-u.hl').forEach(p => p.classList.remove('v', 'u', 'hl'));
     Object.entries(S.fp.lit).forEach(([k, v]) => { const p = FPSVG.querySelector(`.fp-u[data-k="${CSS.escape(k)}"]`); if(p){ p.classList.add(v.past ? 'v' : 'u'); if(k === S.hlRegion) p.classList.add('hl'); p.parentNode.appendChild(p); } });
+    // A dot on each city, so a small place (Seoul, Hong Kong) shows at any zoom. A dot is a round line end
+    // drawn at a fixed size on screen; the halo underneath keeps it clear of the region's colour.
+    const at = d => `M${d.x.toFixed(2)} ${d.y.toFixed(2)}h.01`;
+    const dots = S.fp.dots.slice().sort((a, b) => a.past - b.past);
+    FPSVG.querySelector('.fp-dots').innerHTML = dots.length ? `<path class="fp-halo" d="${dots.map(at).join('')}"/>${dots.map(d => `<path class="fp-dot ${d.past ? 'v' : 'u'}" d="${at(d)}" data-act="fpu" data-k="${esc(d.k)}"><title>${esc(d.name)}</title></path>`).join('')}` : '';
   }
   if(!FPV) fitFoot(); else paintFoot();
 }
@@ -310,13 +315,15 @@ function footLabels(){
   // you've been to, and everywhere once you're zoomed right in.
   if(sc > 0.7) Object.entries(WM.countries).forEach(([cc, c]) => { if(!litCountries[cc] && c[3] * sc > 90) cand.push({ x:c[1], y:c[2], t:c[0], cls:'c', pr:2, need:true }); });
   if(sc > 1.1) WM.units.forEach(u => { if(!lit[u.k] && (u.cc in litCountries || sc > 3) && u.w * sc > 46) cand.push({ x:u.c[0], y:u.c[1], t:u.n, cls:'', pr:0, need:true }); });
-  const placed = []; let html = '';
+  // The city dots come first, so no label covers one: a label that would is moved just below or above it.
+  const placed = (S.fp || footprint()).dots.map(d => { const px = (d.x - v[0]) * sc, py = (d.y - v[1]) * sc; return [px - 5, py - 5, px + 5, py + 5]; });
+  const H = el.clientHeight || 1; let html = '';
   cand.filter(c => c.need && inView(c.x, c.y)).sort((a, b) => b.pr - a.pr).forEach(c => {
     const px = (c.x - v[0]) * sc, py = (c.y - v[1]) * sc; const w = c.t.length * 6.8 + 10, h = 16;
-    const r = [px - w / 2, py - h / 2, px + w / 2, py + h / 2];
-    if(placed.some(p => r[0] < p[2] && p[0] < r[2] && r[1] < p[3] && p[1] < r[3])) return;
-    placed.push(r);
-    html += `<span class="fp-lab ${c.cls}" style="left:${((c.x - v[0]) / v[2] * 100).toFixed(2)}%;top:${((c.y - v[1]) / v[3] * 100).toFixed(2)}%">${esc(c.t)}</span>`;
+    const dy = [0, 14, -14].find(dy => { const r = [px - w / 2, py + dy - h / 2, px + w / 2, py + dy + h / 2]; return !placed.some(p => r[0] < p[2] && p[0] < r[2] && r[1] < p[3] && p[1] < r[3]); });
+    if(dy === undefined) return;
+    placed.push([px - w / 2, py + dy - h / 2, px + w / 2, py + dy + h / 2]);
+    html += `<span class="fp-lab ${c.cls}" style="left:${((c.x - v[0]) / v[2] * 100).toFixed(2)}%;top:${((py + dy) / H * 100).toFixed(2)}%">${esc(c.t)}</span>`;
   });
   host.innerHTML = html;
 }

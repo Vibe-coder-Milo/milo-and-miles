@@ -599,18 +599,37 @@ async function fetchWikipediaSummary(query){
 function cityName(c){ return String(c || '').split(/\s+to\s+|\s*→\s*|\s*->\s*|\s*\/\s*/i)[0].trim(); }
 function tripCities(t){ if(t.kind === 'maponly') return t.cities.filter(Boolean); const s = []; t.days.forEach(d => { const c = cityName(d.city); if(c && !s.some(x => x.toLowerCase() === c.toLowerCase())) s.push(c); }); return s; }
 const cityQueue = new Set(); let cityBusy = false;
+// Where the other cities of the trips with this city are (already found), as a hint for which of several
+// places of one name is meant: Wulong in Chongqing on a trip to Chengdu, Spiez in Switzerland on a trip to Zurich.
+function cityContext(k){
+  const ccs = new Set(); let la = 0, lo = 0, n = 0;
+  const lists = realTrips().map(tripCities);
+  if(S.pastForm && S.pastForm.cities) lists.push(S.pastForm.cities.split(',')); // the past trip being typed in
+  lists.forEach(list => {
+    const cs = list.map(c => c.trim().toLowerCase()).filter(Boolean); if(!cs.includes(k)) return;
+    cs.forEach(c => { const g = c !== k && library.cityCache[c]; if(g && !g.miss){ if(g.cc) ccs.add(g.cc); la += g.lat; lo += g.lon; n++; } });
+  });
+  return { ccs, at:n ? [la / n, lo / n] : null };
+}
 async function lookupCity(name){
+  // A search that never answers would hold up every city after it, so it is given up on after 10 seconds.
+  const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 10000);
   try{
-    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(name)}&limit=6&lang=en&osm_tag=place`);
+    const ctx = cityContext(name.toLowerCase());
+    const near = ctx.at ? `&lat=${ctx.at[0].toFixed(3)}&lon=${ctx.at[1].toFixed(3)}` : '';
+    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(name)}&limit=10&lang=en&osm_tag=place${near}`, { signal:ac.signal });
     if(!r.ok) return null; // busy or down: try again later, don't remember a miss
     const j = await r.json(); const fs = (j && j.features) || [];
-    // A city or town beats a village or hamlet of the same name (many Chinese place names repeat).
-    const rank = f => ({ city:0, town:1, municipality:1, borough:2, county:3, village:4, suburb:5, quarter:5, neighbourhood:6, hamlet:7 })[(f.properties || {}).osm_value] ?? 6;
+    // A place in a country the trip goes to comes first. Then a city or town beats a village or hamlet of the
+    // same name (many Chinese place names repeat).
+    const away = f => ctx.ccs.size && !ctx.ccs.has(String((f.properties || {}).countrycode || '').toUpperCase()) ? 10 : 0;
+    const rank = f => away(f) + (({ city:0, town:1, municipality:1, borough:2, county:3, village:4, suburb:5, quarter:5, neighbourhood:6, hamlet:7 })[(f.properties || {}).osm_value] ?? 6);
     const f = fs.slice().sort((a, b) => rank(a) - rank(b))[0];
     if(!f) return { miss:true, at:Date.now(), v:2 };
     const pr = f.properties || {};
     return { lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0], country:pr.country || '', cc:(pr.countrycode || '').toUpperCase(), state:pr.state || '', name:pr.name || name, v:2 };
   }catch(e){ return null; }
+  finally{ clearTimeout(timer); }
 }
 function cityGeo(name){
   const k = name.toLowerCase(); const c = library.cityCache[k];
@@ -669,17 +688,41 @@ function travelled(t){
 
 /* ===== footprint: one world map with every place you've been lit up =====
    WM holds the shapes: each country divided into regions people know (Chinese provinces, US states,
-   Japanese prefectures, England/Scotland/Wales, Italian regions…), smaller countries whole, plus the
-   country borders. The projection is kept so a city's coordinates can be placed inside its region. */
+   Japanese prefectures, Swiss cantons, Seoul, Kuala Lumpur, England/Scotland/Wales, Italian regions…),
+   countries under about 30,000 km² whole, plus the country borders. Made by src/mkworld.py from Natural
+   Earth's 1:10m data. The projection is kept so a city's coordinates can be placed inside its region. */
 const WM = %%WORLD2%%;
 let wmReady = false;
+// The shapes are stored packed (see src/mkworld.py): whole numbers, 5 bits a letter, the last letter of each
+// number from the second half of the alphabet. An outline is its first point, then the moves between points.
+const WM_ABC = (() => { const t = new Int8Array(128).fill(-1); 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'.split('').forEach((c, i) => { t[c.charCodeAt(0)] = i; }); return t; })();
+function wmNums(seg){
+  const out = []; let v = 0, m = 1;
+  for(let i = 0; i < seg.length; i++){
+    const c = WM_ABC[seg.charCodeAt(i) & 127]; if(c < 0) continue;
+    if(c < 32){ v += c * m; m *= 32; } else { v += (c - 32) * m; out.push(v % 2 ? -(v + 1) / 2 : v / 2); v = 0; m = 1; }
+  }
+  return out;
+}
+// One packed shape: its outlines as points (in map units) and as SVG path text (in steps of 1/q).
+function wmShape(packed, close){
+  const q = WM.q || 1, rings = [], d = [];
+  String(packed).split(' ').forEach(seg => {
+    const v = wmNums(seg); if(v.length < 4) return;
+    let x = v[0], y = v[1]; const r = [[x / q, y / q]];
+    for(let i = 2; i + 1 < v.length; i += 2){ x += v[i]; y += v[i + 1]; r.push([x / q, y / q]); }
+    rings.push(r); d.push('M' + v[0] + ' ' + v[1] + 'l' + v.slice(2).join(' ').replace(/ -/g, '-') + (close ? 'z' : ''));
+  });
+  return { rings, d:d.join('') };
+}
 function wmPrep(){
   if(wmReady) return; wmReady = true;
-  WM.units = WM.units.map(([n, cc, cx, cy, w, d]) => {
-    const rings = d.split('M').filter(Boolean).map(seg => { const v = seg.match(/-?\d+/g).map(Number); let x = v[0], y = v[1]; const r = [[x, y]]; for(let i = 2; i + 1 < v.length; i += 2){ x += v[i]; y += v[i + 1]; r.push([x, y]); } return r; });
+  WM.units = WM.units.map(([n, cc, cx, cy, w, packed]) => {
+    const { rings, d } = wmShape(packed, true);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; rings.forEach(r => r.forEach(([x, y]) => { if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }));
     return { n, cc, k:cc + ':' + n, c:[cx, cy], w, d, rings, bb:[x0, y0, x1, y1] };
   });
+  WM.bordersD = wmShape(WM.borders, false).d;
   WM.byKey = {}; WM.units.forEach(u => { WM.byKey[u.k] = u; });
 }
 function wmProject(lat, lon){ // Natural Earth, turned so Singapore is in the middle
@@ -710,18 +753,19 @@ function cityUnit(name, pt){
   // The search's own region name wins over a point near a border, when the map has a region of that name in that
   // country (the simplified coastlines can put a seaside city like Yokohama in the region next door).
   const st = regionName(g && g.state);
-  if(st && g.cc){ const hit = WM.units.find(x => x.cc === g.cc && regionName(x.n) === st); if(hit) u = hit; }
+  if(st && g.cc){ const hit = WM.units.filter(x => x.cc === g.cc && regionName(x.n) === st); if(hit.length === 1) u = hit[0]; }
   const k = u ? u.k : null; footCache.set(key, k); return k;
 }
-const regionName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ (prefecture|province|state|region|metropolis)$/, '').trim();
+const regionName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ (prefecture|province|state|region|metropolis|city|county|canton)$/, '').trim();
 const COUNTS_AS = { HK:'CN', MO:'CN' }; // for the country count
 function footprint(){
   // Older copies are left out, and a day covered by two trips (a map-only trip and a planned one) counts once.
-  const lit = {}; let trips = 0; const dates = new Set(), cityNames = new Set();
+  const lit = {}, dots = []; let trips = 0; const dates = new Set(), cityNames = new Set();
   realTrips().forEach(t => { const tv = travelled(t); if(tv.days){ trips++; tv.dates.forEach(d => dates.add(d)); tv.cities.forEach(c => cityNames.add(c.toLowerCase())); } });
   const days = dates.size;
   mapCities().forEach(c => {
     const k = cityUnit(c.name, c.pt); if(!k) return;
+    const [x, y] = wmProject(c.pt.lat, c.pt.lon); dots.push({ x, y, k, past:c.past, name:c.name });
     const o = lit[k] || (lit[k] = { past:false, cities:[], trips:new Set() });
     o.past = o.past || c.past; if(!o.cities.includes(c.name)) o.cities.push(c.name); c.trips.forEach(t => o.trips.add(t));
   });
@@ -729,7 +773,7 @@ function footprint(){
   const past = Object.keys(lit).filter(k => lit[k].past), ahead = Object.keys(lit).filter(k => !lit[k].past);
   const countries = new Set(past.map(ccOf)), aheadCountries = new Set(ahead.map(ccOf).filter(c => !countries.has(c)));
   // Places only light up once a trip's days there have passed. Planned ones are counted separately.
-  return { lit, regions:past.length, countries:countries.size, upRegions:ahead.length, upCountries:aheadCountries.size, days, trips, cities:cityNames.size };
+  return { lit, dots, regions:past.length, countries:countries.size, upRegions:ahead.length, upCountries:aheadCountries.size, days, trips, cities:cityNames.size };
 }
 
 /* ===== cities on the home map ===== */
