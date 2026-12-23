@@ -688,9 +688,10 @@ function travelled(t){
 
 /* ===== footprint: one world map with every place you've been lit up =====
    WM holds the shapes: each country divided into regions people know (Chinese provinces, US states,
-   Japanese prefectures, Swiss cantons, Seoul, Kuala Lumpur, England/Scotland/Wales, Italian regions…),
-   countries under about 30,000 km² whole, plus the country borders. Made by src/mkworld.py from Natural
-   Earth's 1:10m data. The projection is kept so a city's coordinates can be placed inside its region. */
+   Japanese prefectures, Swiss cantons, Seoul, Kuala Lumpur, England/Scotland/Wales, Italian regions,
+   Vietnam's provinces as of 2025…), countries under about 30,000 km² whole, plus the country borders.
+   Made by src/mkworld.py from Natural Earth's 1:10m data. Shapes are kept in longitude and latitude; app2.js
+   draws them in the projection that suits the view. */
 const WM = %%WORLD2%%;
 let wmReady = false;
 // The shapes are stored packed (see src/mkworld.py): whole numbers, 5 bits a letter, the last letter of each
@@ -704,41 +705,58 @@ function wmNums(seg){
   }
   return out;
 }
-// One packed shape: its outlines as points (in map units) and as SVG path text (in steps of 1/q).
-function wmShape(packed, close){
-  const q = WM.q || 1, rings = [], d = [];
+// One packed shape: its outlines as [longitude, latitude] points.
+function wmRings(packed){
+  const q = WM.qd || 100, rings = [];
   String(packed).split(' ').forEach(seg => {
     const v = wmNums(seg); if(v.length < 4) return;
     let x = v[0], y = v[1]; const r = [[x / q, y / q]];
     for(let i = 2; i + 1 < v.length; i += 2){ x += v[i]; y += v[i + 1]; r.push([x / q, y / q]); }
-    rings.push(r); d.push('M' + v[0] + ' ' + v[1] + 'l' + v.slice(2).join(' ').replace(/ -/g, '-') + (close ? 'z' : ''));
+    rings.push(r);
   });
-  return { rings, d:d.join('') };
+  return rings;
 }
 function wmPrep(){
   if(wmReady) return; wmReady = true;
-  WM.units = WM.units.map(([n, cc, cx, cy, w, packed]) => {
-    const { rings, d } = wmShape(packed, true);
+  WM.units = WM.units.map(([n, cc, lon, lat, w, packed]) => {
+    const rings = wmRings(packed);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; rings.forEach(r => r.forEach(([x, y]) => { if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }));
-    return { n, cc, k:cc + ':' + n, c:[cx, cy], w, d, rings, bb:[x0, y0, x1, y1] };
+    return { n, cc, k:cc + ':' + n, ll:[lat, lon], w, rings, bb:[x0, y0, x1, y1] };
   });
-  WM.bordersD = wmShape(WM.borders, false).d;
+  WM.lines = wmRings(WM.borders);
+  WM.lineBB = WM.lines.map(l => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; l.forEach(([x, y]) => { if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }); return [x0, y0, x1, y1]; });
   WM.byKey = {}; WM.units.forEach(u => { WM.byKey[u.k] = u; });
 }
-function wmProject(lat, lon){ // Natural Earth, turned so Singapore is in the middle
-  const P = lat * Math.PI / 180, L = (((lon + WM.rot + 540) % 360) - 180) * Math.PI / 180; const p2 = P * P, p4 = p2 * p2;
-  const X = L * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)));
+// The whole-world map: Natural Earth, turned so Singapore is in the middle. `L` is the longitude already turned.
+function wmProjectL(lat, L){
+  const P = lat * Math.PI / 180, l = L * Math.PI / 180; const p2 = P * P, p4 = p2 * p2;
+  const X = l * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)));
   const Y = P * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)));
   return [WM.t[0] + WM.k * X, WM.t[1] - WM.k * Y];
 }
+const wmTurn = lon => ((lon + WM.rot + 540) % 360) - 180;
+function wmProject(lat, lon){ return wmProjectL(lat, wmTurn(lon)); }
+// Back from the world map to latitude and longitude (Newton's method for the latitude).
+function wmUnproject(x, y){
+  const X = (x - WM.t[0]) / WM.k, Y = (WM.t[1] - y) / WM.k; let P = Y;
+  for(let i = 0; i < 12; i++){ const p2 = P * P, p4 = p2 * p2; const f = P * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4))) - Y; const df = 1.007226 + p2 * (3 * 0.015085 + p4 * (7 * -0.044475 + 9 * 0.028874 * p2 - 11 * 0.005916 * p4)); P -= f / df; }
+  P = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, P)); const p2 = P * P, p4 = p2 * p2;
+  const L = X / (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)));
+  return [P * 180 / Math.PI, ((L * 180 / Math.PI - WM.rot + 540) % 360) - 180];
+}
 function inRing(x, y, ring){ let c = false; for(let i = 0, j = ring.length - 1; i < ring.length; j = i++){ const [xi, yi] = ring[i], [xj, yj] = ring[j]; if((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
-// The region a point is in; a point just off a simplified coastline goes to the nearest region within `near` units.
+// The region a point is in, worked out on longitude and latitude. A point just off a simplified coastline
+// goes to the nearest region within `near` world-map units (one is about 9.6 km).
 function unitAt(lat, lon, near = 0, only = null){
-  wmPrep(); const [x, y] = wmProject(lat, lon); const list = only || WM.units;
-  for(const u of list){ if(x < u.bb[0] || x > u.bb[2] || y < u.bb[1] || y > u.bb[3]) continue; let inside = false; u.rings.forEach(g => { if(inRing(x, y, g)) inside = !inside; }); if(inside) return u; }
+  wmPrep(); const list = only || WM.units;
+  for(const u of list){ if(lon < u.bb[0] || lon > u.bb[2] || lat < u.bb[1] || lat > u.bb[3]) continue; let inside = false; u.rings.forEach(g => { if(inRing(lon, lat, g)) inside = !inside; }); if(inside) return u; }
   if(!near) return null;
-  let best = null, bd = near;
-  for(const u of list){ if(x < u.bb[0] - near || x > u.bb[2] + near || y < u.bb[1] - near || y > u.bb[3] + near) continue; u.rings.forEach(g => g.forEach(p => { const dd = Math.hypot(p[0] - x, p[1] - y); if(dd < bd){ bd = dd; best = u; } })); }
+  const km = near * 9.6, cos = Math.max(0.05, Math.cos(lat * Math.PI / 180)), my = km / 111.2, mx = my / cos;
+  let best = null, bd = km;
+  for(const u of list){
+    if(lon < u.bb[0] - mx || lon > u.bb[2] + mx || lat < u.bb[1] - my || lat > u.bb[3] + my) continue;
+    u.rings.forEach(g => g.forEach(p => { const dd = Math.hypot((p[0] - lon) * cos, p[1] - lat) * 111.2; if(dd < bd){ bd = dd; best = u; } }));
+  }
   return best;
 }
 const footCache = new Map();
@@ -765,7 +783,7 @@ function footprint(){
   const days = dates.size;
   mapCities().forEach(c => {
     const k = cityUnit(c.name, c.pt); if(!k) return;
-    const [x, y] = wmProject(c.pt.lat, c.pt.lon); dots.push({ x, y, k, past:c.past, name:c.name });
+    dots.push({ lat:c.pt.lat, lon:c.pt.lon, k, past:c.past, name:c.name });
     const o = lit[k] || (lit[k] = { past:false, cities:[], trips:new Set() });
     o.past = o.past || c.past; if(!o.cities.includes(c.name)) o.cities.push(c.name); c.trips.forEach(t => o.trips.add(t));
   });

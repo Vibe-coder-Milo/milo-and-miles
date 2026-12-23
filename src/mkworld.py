@@ -7,15 +7,17 @@ The folder needs ne_10m_admin_1_states_provinces.geojson and ne_10m_admin_0_coun
 (public domain, from github.com/nvkelso/natural-earth-vector, folder geojson). mapshaper is the
 npm package of that name (npm i mapshaper); pass its path if `mapshaper` is not on the PATH.
 
-What it writes, all in map units (the map is 4000 wide, Natural Earth projection turned so Singapore is in
-the middle; app.js's wmProject() places a city on it with the same numbers):
-  units:     [name, country code, label x, label y, size, path]: the regions that light up.
-  borders:   one path with the country outlines.
-  countries: code -> [name, label x, label y, size].
-  q:         points are in steps of 1/q of a map unit (about 1 km), so coastlines and borders stay true
-             when zoomed in.
-A shape is its outlines, split by spaces. An outline is whole numbers, x and y of its first point, then the
-moves from point to point, each number written as in num() below (about half the size of SVG path text).
+What it writes. Shapes are in degrees of longitude and latitude (steps of 1/qd degree, about 1 km), so the app
+can draw them in any projection: the whole world in Natural Earth turned so Singapore is in the middle, and
+a zoomed-in area in a projection centred on that area, so it is never drawn slanted.
+  units:     [name, country code, label longitude, label latitude, size, shape]: the regions that light up.
+  borders:   the country outlines, as lines.
+  countries: code -> [name, label longitude, label latitude, size].
+  size is the width of the biggest piece in world-map units (the world is 4000 wide; k, t and rot are that
+  projection's scale, middle and turn, used by app.js's wmProject()).
+A shape is its outlines, split by spaces. An outline is whole numbers, longitude and latitude of its first
+point, then the moves from point to point, each number written as in num() below (about half the size of
+SVG path text).
 """
 import json, math, os, re, subprocess, sys, tempfile, unicodedata
 
@@ -25,11 +27,11 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world2.json')
 OLD = json.load(open(OUT, encoding='utf-8')) if os.path.exists(OUT) else None
 
 K, T, ROT = 660.8593, [2000, 940], -103.8   # the projection's scale, middle and turn (kept from the first map)
-Q = 10                                       # steps per map unit
+QD = 100                                     # steps per degree
 ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'  # app.js wmNums() reads these
-# How far a simplified line may stray, in map units (1 is about 10 km): a share of the region's own size, so
+# How far a simplified line may stray, in world-map units (1 is about 9.6 km): a share of the region's own size, so
 # small regions people zoom into (Tokyo, a Swiss canton) keep their real shape and big empty ones stay light.
-FINE, SHARE, COARSE = (float(v) for v in os.environ.get('MK_SIMPLIFY', '0.1,0.035,1.5').split(','))
+FINE, SHARE, COARSE = (float(v) for v in os.environ.get('MK_SIMPLIFY', '0.1,0.035,0.5').split(','))
 MIN_ISLAND = float(os.environ.get('MK_ISLAND', 0.3))  # map units²: smaller islands are left out, unless a region has nothing else
 
 # How each country is divided. By default, into its own first-level parts (states, provinces, prefectures,
@@ -41,6 +43,35 @@ SMALL_KM2 = 30000                                                   # under this
 # Bits Natural Earth leaves without a country code, put with the country a traveller would count them in.
 ADM0_CC = {'SOL': 'SO', 'CYN': 'CY', 'ESB': 'CY', 'WSB': 'CY', 'KAB': 'KZ', 'USG': 'CU', 'CSI': 'AU', 'CLP': 'FR'}
 IOA = {'Christmas Island': 'CX', 'Cocos (Keeling) Islands': 'CC'}
+
+# Vietnam joined its 63 provinces into 34 on 1 July 2025 (National Assembly resolution of 12 June 2025).
+# Natural Earth still has the 63; each new province is the old ones it was made from.
+VN_2025 = {
+    'Hà Nội': ['ha noi'], 'Huế': ['thua thien hue'], 'Lai Châu': ['lai chau'], 'Điện Biên': ['dien bien'],
+    'Sơn La': ['son la'], 'Lạng Sơn': ['lang son'], 'Quảng Ninh': ['quang ninh'], 'Thanh Hóa': ['thanh hoa'],
+    'Nghệ An': ['nghe an'], 'Hà Tĩnh': ['ha tinh'], 'Cao Bằng': ['cao bang'],
+    'Tuyên Quang': ['tuyen quang', 'ha giang'], 'Lào Cai': ['lao cai', 'yen bai'], 'Thái Nguyên': ['thai nguyen', 'bac kan'],
+    'Phú Thọ': ['phu tho', 'vinh phuc', 'hoa binh'], 'Bắc Ninh': ['bac ninh', 'bac giang'], 'Hưng Yên': ['hung yen', 'thai binh'],
+    'Hải Phòng': ['hai phong', 'hai duong'], 'Ninh Bình': ['ninh binh', 'ha nam', 'nam dinh'],
+    'Quảng Trị': ['quang tri', 'quang binh'], 'Đà Nẵng': ['da nang', 'quang nam'], 'Quảng Ngãi': ['quang ngai', 'kon tum'],
+    'Gia Lai': ['gia lai', 'binh dinh'], 'Khánh Hòa': ['khanh hoa', 'ninh thuan'], 'Lâm Đồng': ['lam dong', 'dak nong', 'binh thuan'],
+    'Đắk Lắk': ['dak lak', 'phu yen'], 'Hồ Chí Minh City': ['ho chi minh', 'binh duong', 'ba ria vung tau'],
+    'Đồng Nai': ['dong nai', 'binh phuoc'], 'Tây Ninh': ['tay ninh', 'long an'], 'Cần Thơ': ['can tho', 'soc trang', 'hau giang'],
+    'Vĩnh Long': ['vinh long', 'ben tre', 'tra vinh'], 'Đồng Tháp': ['dong thap', 'tien giang'], 'Cà Mau': ['ca mau', 'bac lieu'],
+    'An Giang': ['an giang', 'kien giang'],
+}
+def vn_key(s):
+    s = re.sub('[ĐđÐð]', 'd', s or '')
+    s = plain(s).replace('-', ' ')
+    s = re.sub(r'^(tinh|thanh pho) | (city|province)$', '', s)
+    return re.sub(r'\s+', ' ', s).strip()
+VN_OF = {old: new for new, olds in VN_2025.items() for old in olds}
+def vn_2025(p):
+    # Natural Earth labels three provinces with region names (Đông Bắc is Bắc Kạn); gn_name has their own.
+    for c in (p['gn_name'], p['name_en'], p['name']):
+        hit = VN_OF.get(vn_key(c))
+        if hit: return hit
+    raise SystemExit('Vietnam: no 2025 province for ' + str((p['name'], p['name_en'], p['gn_name'])))
 
 plain = lambda s: unicodedata.normalize('NFD', s or '').encode('ascii', 'ignore').decode().lower().strip()
 def tidy(s):
@@ -85,6 +116,8 @@ def main():
         p = f['properties']; cc = p['_cc']
         if cc in WHOLE or cc == '-1' or area[cc] < SMALL_KM2:
             n = None
+        elif cc == 'VN':
+            n = vn_2025(p)
         elif cc in BY_NATION:
             n = p['geonunit']
         elif cc in BY_REGION and p['region']:
@@ -94,7 +127,7 @@ def main():
         else:
             n = None
         p['_n'] = n
-        if n and cc not in BY_REGION and cc not in BY_NATION: names.setdefault(cc, {}).setdefault(n, []).append(p)
+        if n and cc not in BY_REGION and cc not in BY_NATION and cc != 'VN': names.setdefault(cc, {}).setdefault(n, []).append(p)
     for cc, by in names.items():   # two parts with one English name (Hsinchu county and city): use their own names
         for n, ps in by.items():
             if len(ps) > 1:
@@ -114,13 +147,12 @@ def main():
     for f in feats: ua[f['properties']['u']] = ua.get(f['properties']['u'], 0) + sphere_area(f['geometry'])
     for f in feats:
         tol = min(COARSE, max(FINE, SHARE * math.sqrt(ua[f['properties']['u']]) / 9.6))
-        f['properties']['tol'] = tol / K
+        f['properties']['tol'] = tol * 9600   # metres
 
     tmp = tempfile.mkdtemp()
     src = os.path.join(tmp, 'parts.geojson'); json.dump({'type': 'FeatureCollection', 'features': feats}, open(src, 'w'))
     subprocess.run([MAPSHAPER, '-i', src, 'name=units', '-clean', '-dissolve', 'u', 'copy-fields=cc,n,tol',
-                    '-proj', f'+proj=natearth +lon_0={-ROT} +R=1',
-                    '-simplify', 'variable', 'interval=tol', 'planar', 'keep-shapes',
+                    '-simplify', 'variable', 'interval=tol', 'keep-shapes',
                     '-points', 'inner', '+', 'name=labels',
                     '-dissolve', 'cc', 'target=units', '+', 'name=countries',
                     '-points', 'inner', 'target=countries', '+', 'name=clabels',
@@ -130,16 +162,23 @@ def main():
     rd = lambda n: json.load(open(os.path.join(tmp, n + '.json')))
     units, labels, countries, clabels, borders = rd('units'), rd('labels'), rd('countries'), rd('clabels'), rd('borders')
 
-    to_map = lambda x, y: (round((T[0] + K * x) * Q), round((T[1] - K * y) * Q))
+    to_ll = lambda lon, lat: (round(lon * QD), round(lat * QD))
+    def world(lon, lat):  # the app's world map (wmProject in app.js), for sizes
+        P = math.radians(lat); L = math.radians(((lon + ROT + 540) % 360) - 180); p2 = P * P; p4 = p2 * p2
+        X = L * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)))
+        Y = P * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)))
+        return T[0] + K * X, T[1] - K * Y
     def rings_of(g):
         if not g: return []
         polys = g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]
-        return [[to_map(*pt) for pt in ring] for poly in polys for ring in poly]
+        return [[to_ll(*pt) for pt in ring] for poly in polys for ring in poly]
     def lines_of(g):
         if not g: return []
         ls = g['coordinates'] if g['type'] == 'MultiLineString' else [g['coordinates']]
-        return [[to_map(*pt) for pt in l] for l in ls]
-    def ring_area(r): return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(r, r[1:] + r[:1]))) / 2 / Q / Q
+        return [[to_ll(*pt) for pt in l] for l in ls]
+    def ring_area(r):  # in world-map units²
+        r = [world(x / QD, y / QD) for x, y in r]
+        return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(r, r[1:] + r[:1]))) / 2
     def dedupe(r):
         out = [r[0]]
         for p in r[1:]:
@@ -159,9 +198,9 @@ def main():
             s.append(num(r[0][0]) + num(r[0][1]) + ''.join(num(x1 - x0) + num(y1 - y0) for (x0, y0), (x1, y1) in zip(r, r[1:])))
         return ' '.join(s)
     def size(rings):  # the width of the biggest piece, for labels and fitting the view
-        big = max(rings, key=ring_area)
+        big = [world(x / QD, y / QD) for x, y in max(rings, key=ring_area)]
         xs = [p[0] for p in big]; ys = [p[1] for p in big]
-        return round(max(max(xs) - min(xs), max(ys) - min(ys)) / Q)
+        return round(max(max(xs) - min(xs), max(ys) - min(ys)))
 
     lab = {f['properties']['u']: f['geometry']['coordinates'] for f in labels['features'] if f['geometry']}
     out_units = []
@@ -169,10 +208,10 @@ def main():
         pr = f['properties']; rs = rings_of(f['geometry'])
         if not rs: continue
         keep = [r for r in rs if ring_area(r) >= MIN_ISLAND] or [max(rs, key=ring_area)]
-        lx, ly = to_map(*lab[pr['u']]) if pr['u'] in lab else keep[0][0]
+        lx, ly = to_ll(*lab[pr['u']]) if pr['u'] in lab else keep[0][0]
         d = path(keep)
         if not d: print('left out, too small to draw:', pr['u']); continue
-        out_units.append([pr['n'], pr['cc'], round(lx / Q), round(ly / Q), size(keep), d])
+        out_units.append([pr['n'], pr['cc'], lx / QD, ly / QD, size(keep), d])
     out_units.sort(key=lambda u: (u[1], u[0]))
 
     clab = {f['properties']['cc']: f['geometry']['coordinates'] for f in clabels['features'] if f['geometry']}
@@ -180,11 +219,11 @@ def main():
     for f in countries['features']:
         cc = f['properties']['cc']; rs = rings_of(f['geometry'])
         if not rs: continue
-        lx, ly = to_map(*clab[cc]) if cc in clab else rs[0][0]
+        lx, ly = to_ll(*clab[cc]) if cc in clab else rs[0][0]
         nm = (OLD and OLD['countries'].get(cc, [None])[0]) or cname.get(cc) or cc
-        out_c[cc] = [nm, round(lx / Q), round(ly / Q), size(rs)]
+        out_c[cc] = [nm, lx / QD, ly / QD, size(rs)]
     blines = [l for f in borders['features'] for l in lines_of(f['geometry'])]
-    out = {'vb': [0, 0, 4000, 1880], 'k': K, 't': T, 'rot': ROT, 'q': Q, 'units': out_units,
+    out = {'vb': [0, 0, 4000, 1880], 'k': K, 't': T, 'rot': ROT, 'qd': QD, 'units': out_units,
            'borders': path(blines, close=False), 'countries': out_c}
     json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(f'{len(out_units)} regions, {sum(sum(c in ABC[32:] for c in u[5]) // 2 for u in out_units)} points, '

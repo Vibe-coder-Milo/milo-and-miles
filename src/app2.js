@@ -227,6 +227,7 @@ const mapAside = () => tripMapPanel('itin');
 // The map's shapes are built once and kept; each visit only updates which regions are lit.
 let FPSVG = null, FPLIT = '';
 let FPV = null; // the current view [x, y, w, h] in map units; null until first shown
+let FPJ = null; // the projection drawn: null for the whole world, else one centred on the view (see fpLocal)
 function footHTML(){
   const fp = footprint(); S.fp = fp;
   const sel = S.hlRegion && fp.lit[S.hlRegion]; wmPrep(); const su = S.hlRegion && WM.byKey[S.hlRegion];
@@ -254,44 +255,190 @@ function mountFoot(){
   const slot = document.querySelector('#fpmap .fp-svgslot'); if(!slot) return;
   wmPrep();
   if(!FPSVG){
-    const ns = 'http://www.w3.org/2000/svg';
-    FPSVG = document.createElementNS(ns, 'svg'); FPSVG.setAttribute('id', 'fpsvg'); FPSVG.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    FPSVG.innerHTML = `<rect class="fp-sea" x="-4000" y="-4000" width="12000" height="10000"/><g transform="scale(${1 / (WM.q || 1)})"><g>${WM.units.map(u => `<path class="fp-u" d="${u.d}" data-act="fpu" data-k="${esc(u.k)}"/>`).join('')}</g><path class="fp-b" d="${WM.bordersD}"/></g><g class="fp-dots"></g>`;
+    FPSVG = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); FPSVG.setAttribute('id', 'fpsvg'); FPSVG.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    fpDraw();
   }
   slot.appendChild(FPSVG);
-  const sig = JSON.stringify(Object.entries(S.fp.lit).map(([k, v]) => [k, v.past]).concat([S.hlRegion], S.fp.dots.map(d => [d.x.toFixed(1), d.y.toFixed(1), d.past])));
-  if(sig !== FPLIT){
-    FPLIT = sig;
-    FPSVG.querySelectorAll('.fp-u.v, .fp-u.u, .fp-u.hl').forEach(p => p.classList.remove('v', 'u', 'hl'));
-    Object.entries(S.fp.lit).forEach(([k, v]) => { const p = FPSVG.querySelector(`.fp-u[data-k="${CSS.escape(k)}"]`); if(p){ p.classList.add(v.past ? 'v' : 'u'); if(k === S.hlRegion) p.classList.add('hl'); p.parentNode.appendChild(p); } });
-    // A dot on each city, so a small place (Seoul, Hong Kong) shows at any zoom. A dot is a round line end
-    // drawn at a fixed size on screen; the halo underneath keeps it clear of the region's colour.
-    const at = d => `M${d.x.toFixed(2)} ${d.y.toFixed(2)}h.01`;
-    const dots = S.fp.dots.slice().sort((a, b) => a.past - b.past);
-    FPSVG.querySelector('.fp-dots').innerHTML = dots.length ? `<path class="fp-halo" d="${dots.map(at).join('')}"/>${dots.map(d => `<path class="fp-dot ${d.past ? 'v' : 'u'}" d="${at(d)}" data-act="fpu" data-k="${esc(d.k)}"><title>${esc(d.name)}</title></path>`).join('')}` : '';
-  }
+  fpMark();
   if(!FPV) fitFoot(); else paintFoot();
 }
+// Lit regions and city dots, put back whenever they or the projection change.
+function fpMark(){
+  const sig = JSON.stringify(Object.entries(S.fp.lit).map(([k, v]) => [k, v.past]).concat([S.hlRegion, FPJ && FPJ.id], S.fp.dots.map(d => [d.lat, d.lon, d.past])));
+  if(sig === FPLIT) return; FPLIT = sig;
+  FPSVG.querySelectorAll('.fp-u.v, .fp-u.u, .fp-u.hl').forEach(p => p.classList.remove('v', 'u', 'hl'));
+  Object.entries(S.fp.lit).forEach(([k, v]) => { const p = FPSVG.querySelector(`.fp-u[data-k="${CSS.escape(k)}"]`); if(p){ p.classList.add(v.past ? 'v' : 'u'); if(k === S.hlRegion) p.classList.add('hl'); p.parentNode.appendChild(p); } });
+  // A dot on each city, so a small place (Seoul, Hong Kong) shows at any zoom. A dot is a round line end
+  // drawn at a fixed size on screen; the halo underneath keeps it clear of the region's colour.
+  const dots = S.fp.dots.map(d => ({ d, p:fpProject(d.lat, d.lon) })).filter(x => x.p).sort((a, b) => a.d.past - b.d.past);
+  const at = ({ p }) => `M${p[0].toFixed(2)} ${p[1].toFixed(2)}h.01`;
+  FPSVG.querySelector('.fp-dots').innerHTML = dots.length ? `<path class="fp-halo" d="${dots.map(at).join('')}"/>${dots.map(x => `<path class="fp-dot ${x.d.past ? 'v' : 'u'}" d="${at(x)}" data-act="fpu" data-k="${esc(x.d.k)}"><title>${esc(x.d.name)}</title></path>`).join('')}` : '';
+}
+
+/* The map's projections. The whole world is drawn in WM's Natural Earth projection, turned so Singapore is in
+   the middle. Far from the middle that slants shapes (Switzerland by about 20°, New York by 35°), so once you
+   zoom in, the map is drawn again in a Lambert azimuthal equal-area projection centred on the view: true
+   shapes and true areas around wherever you look. The view keeps its middle and its scale when the projection
+   changes, so only the slant goes. Regions are found on longitude and latitude, whatever is drawn. */
+const FP_LOCAL = 1100, FP_WORLD = 1400; // view widths (map units) to switch at, apart so it doesn't flicker
+function fpScaleAt(lat, lon){ // the world map's map units per radian at a place, averaged over the two directions
+  const e = 0.01, [x, y] = wmProject(lat, lon), [xe] = wmProject(lat, lon + e), [, yn] = wmProject(lat + e, lon);
+  const r = e * Math.PI / 180; return Math.sqrt(Math.abs(xe - x) / (r * Math.max(0.05, Math.cos(lat * Math.PI / 180))) * Math.abs(y - yn) / r);
+}
+function fpLocal(lat, lon){
+  const [x0, y0] = wmProject(lat, lon), P = lat * Math.PI / 180;
+  return { id:lat.toFixed(3) + ',' + lon.toFixed(3), lat, lon, l0:lon * Math.PI / 180, sin0:Math.sin(P), cos0:Math.cos(P), s:fpScaleAt(lat, lon), x0, y0 };
+}
+function fpProjectWith(j, lat, lon){
+  if(!j) return wmProject(lat, lon);
+  const P = lat * Math.PI / 180, dl = lon * Math.PI / 180 - j.l0, cp = Math.cos(P), sp = Math.sin(P), cd = Math.cos(dl);
+  const cc = j.sin0 * sp + j.cos0 * cp * cd; if(cc < -0.9) return null; // the far side of the globe: not drawn
+  const k = Math.sqrt(2 / (1 + cc));
+  return [j.x0 + j.s * k * cp * Math.sin(dl), j.y0 - j.s * k * (j.cos0 * sp - j.sin0 * cp * cd)];
+}
+const fpProject = (lat, lon) => fpProjectWith(FPJ, lat, lon);
+function fpUnproject(j, x, y){
+  if(!j) return wmUnproject(x, y);
+  const X = (x - j.x0) / j.s, Y = (j.y0 - y) / j.s, r = Math.hypot(X, Y); if(r < 1e-9) return [j.lat, j.lon];
+  const c = 2 * Math.asin(Math.min(1, r / 2)), sc = Math.sin(c), cc = Math.cos(c);
+  const lat = Math.asin(Math.max(-1, Math.min(1, cc * j.sin0 + Y * sc * j.cos0 / r)));
+  const lon = j.l0 + Math.atan2(X * sc, r * j.cos0 * cc - Y * j.sin0 * sc);
+  return [lat * 180 / Math.PI, ((lon * 180 / Math.PI + 540) % 360) - 180];
+}
+// The world map is cut along the meridian opposite Singapore (through the Americas). An outline that crosses it
+// is split there, and each side closed along the map's edge.
+function fpSeamClip(ring){
+  const n = ring.length, T = ring.map(([lo, la]) => [wmTurn(lo), la]);
+  const cut = []; for(let i = 0; i < n; i++){ const j = (i + 1) % n; if(Math.abs(T[j][0] - T[i][0]) > 180) cut.push(i); }
+  if(!cut.length) return [T];
+  const pieces = []; let cur = null;
+  for(let s = 0; s < n; s++){
+    const i = (cut[0] + 1 + s) % n, j = (i + 1) % n;
+    if(!cur){ cur = { pts:[] }; }
+    cur.pts.push(T[i]);
+    if(Math.abs(T[j][0] - T[i][0]) > 180){
+      const side = T[i][0] > 0 ? 180 : -180, Lj = T[j][0] + (side > 0 ? 360 : -360);
+      const t = (side - T[i][0]) / (Lj - T[i][0]), lat = T[i][1] + t * (T[j][1] - T[i][1]);
+      cur.pts.push([side, lat]); cur.side = side; cur.endLat = lat;
+      pieces.push(cur); cur = { pts:[[-side, lat]], startLat:lat };
+    }
+  }
+  // The open piece left at the end is the start of the first one (the walk began just after a crossing).
+  if(cur && pieces.length){ const first = pieces[0]; first.pts = cur.pts.concat(first.pts); first.startLat = cur.startLat; }
+  const out = [];
+  [180, -180].forEach(side => {
+    const ps = pieces.filter(p => p.side === side); if(!ps.length) return;
+    const ev = []; ps.forEach(p => { ev.push({ lat:p.startLat, p, start:true }); ev.push({ lat:p.endLat, p, start:false }); });
+    ev.sort((a, b) => a.lat - b.lat);
+    const next = new Map(); let ok = true;
+    for(let i = 0; i + 1 < ev.length; i += 2){ const a = ev[i], b = ev[i + 1]; if(a.start === b.start){ ok = false; break; } const end = a.start ? b : a, st = a.start ? a : b; next.set(end.p, st.p); }
+    if(!ok){ ps.forEach(p => out.push(p.pts)); return; }
+    const seen = new Set();
+    ps.forEach(p0 => {
+      if(seen.has(p0)) return; const r = []; let p = p0;
+      while(p && !seen.has(p)){
+        seen.add(p); r.push(...p.pts); const q = next.get(p); if(!q) break;
+        const a = p.endLat, b = q.startLat, steps = Math.ceil(Math.abs(b - a) / 2); // along the edge, which is curved
+        for(let i = 1; i < steps; i++) r.push([side, a + (b - a) * i / steps]);
+        p = q;
+      }
+      out.push(r);
+    });
+  });
+  return out;
+}
+// Path text for the shapes in the current projection, in tenths of a map unit. Zoomed in, only what is near the
+// view is drawn.
+function fpDraw(){
+  const j = FPJ, keep = j && FPV ? [FPV[0] - FPV[2], FPV[1] - FPV[3], FPV[0] + FPV[2] * 2, FPV[1] + FPV[3] * 2] : null;
+  const pathOf = (pts, close) => { let d = '', px = 0, py = 0; pts.forEach((p, i) => { const x = Math.round(p[0] * 10), y = Math.round(p[1] * 10); d += i ? (x - px) + ' ' + (y - py) + ' ' : 'M' + x + ' ' + y + 'l'; px = x; py = y; }); return d.replace(/ -/g, '-').trim() + (close ? 'z' : ''); };
+  const near = pts => !keep || pts.some(p => p[0] > keep[0] && p[0] < keep[2] && p[1] > keep[1] && p[1] < keep[3]);
+  const projRing = r => { const out = []; for(const [lo, la] of r){ const p = fpProjectWith(j, la, lo); if(!p) return null; out.push(p); } return out; };
+  // Before projecting: leave out what is far from the view, judged on longitude and latitude (a box of
+  // `R` degrees around the middle, wider in longitude towards the poles).
+  let far = () => false;
+  if(j && keep){
+    const R = Math.hypot(keep[2] - keep[0], keep[3] - keep[1]) / 2 / j.s * 180 / Math.PI;
+    if(R < 60 && Math.abs(j.lat) + R < 80){
+      const rl = R / Math.cos((Math.abs(j.lat) + R) * Math.PI / 180);
+      far = bb => j.lat < bb[1] - R || j.lat > bb[3] + R || (() => { const d = x => Math.abs(((x - j.lon + 540) % 360) - 180); return j.lon < bb[0] || j.lon > bb[2] ? Math.min(d(bb[0]), d(bb[2])) > rl : false; })();
+    }
+  }
+  let units, borders;
+  if(!j && WM.worldSvg){ ({ units, borders } = WM.worldSvg); }
+  else {
+    units = WM.units.map(u => {
+      const rings = j ? (far(u.bb) ? [] : u.rings.map(projRing).filter(r => r && near(r))) : u.rings.flatMap(fpSeamClip).map(r => r.map(([L, la]) => wmProjectL(la, L)));
+      return rings.length ? `<path class="fp-u" d="${rings.map(r => pathOf(r, true)).join('')}" data-act="fpu" data-k="${esc(u.k)}"/>` : '';
+    }).join('');
+    const lines = [];
+    WM.lines.forEach((l, li) => {
+      if(j && far(WM.lineBB[li])) return;
+      let run = [];
+      const flush = () => { if(run.length > 1) lines.push(run); run = []; };
+      l.forEach(([lo, la], i) => {
+        if(j){ const p = fpProjectWith(j, la, lo); if(!p){ flush(); return; } run.push(p); }
+        else { const L = wmTurn(lo); if(i && Math.abs(L - wmTurn(l[i - 1][0])) > 180) flush(); run.push(wmProjectL(la, L)); }
+      });
+      flush();
+    });
+    borders = lines.filter(near).map(r => pathOf(r, false)).join('');
+    if(!j) WM.worldSvg = { units, borders };
+  }
+  FPSVG.innerHTML = `<rect class="fp-sea" x="-4000" y="-4000" width="12000" height="10000"/><g transform="scale(.1)"><g>${units}</g><path class="fp-b" d="${borders}"/></g><g class="fp-dots"></g>`;
+  FPJ_DRAWN = { j, keep }; FPLIT = '';
+}
+let FPJ_DRAWN = null;
+// Switches the projection, keeping the view's middle where it is on the ground and its scale.
+function fpUse(j){
+  const v = FPV; if(!v || !FPSVG) { FPJ = j; return; }
+  const [lat, lon] = fpUnproject(FPJ, v[0] + v[2] / 2, v[1] + v[3] / 2);
+  const ratio = (j ? j.s : fpScaleAt(lat, lon)) / (FPJ ? FPJ.s : fpScaleAt(lat, lon));
+  const c = fpProjectWith(j, lat, lon) || [j ? j.x0 : 2000, j ? j.y0 : 940];
+  FPJ = j; const w = v[2] * ratio, h = v[3] * ratio;
+  FPV = [c[0] - w / 2, c[1] - h / 2, w, h];
+  fpDraw(); if(S.fp) fpMark(); paintFoot();
+}
+// After a pan or zoom has stopped: the right projection for the view, centred on it.
+let fpSettleT = 0;
+function fpSettleSoon(){ clearTimeout(fpSettleT); fpSettleT = setTimeout(fpSettle, 160); }
+function fpSettle(){
+  if(!FPV || !FPSVG || !document.getElementById('fpmap')) return;
+  if(FPP.pts.size){ fpSettleSoon(); return; } // a finger is still down
+  const v = FPV;
+  if(v[2] > FP_WORLD){ if(FPJ) fpUse(null); return; }
+  const [lat, lon] = fpUnproject(FPJ, v[0] + v[2] / 2, v[1] + v[3] / 2);
+  if(v[2] < FP_LOCAL || FPJ){
+    // Centred again once the view has moved a tenth of its width from the projection's middle, or out of what is drawn.
+    const k = FPJ_DRAWN && FPJ_DRAWN.keep, inside = k && v[0] > k[0] && v[1] > k[1] && v[0] + v[2] < k[2] && v[1] + v[3] < k[3];
+    const off = FPJ ? Math.hypot(v[0] + v[2] / 2 - FPJ.x0, v[1] + v[3] / 2 - FPJ.y0) : Infinity;
+    if(!FPJ || off > v[2] * 0.1 || !inside) fpUse(fpLocal(lat, lon));
+  }
+}
 const fpAspect = () => { const el = document.getElementById('fpmap'); return el && el.clientHeight ? el.clientWidth / el.clientHeight : 2; };
-// Start zoomed to the places you've been (with Singapore in view), like a footprint map.
+// Start zoomed to the places you've been (with Singapore in view), like a footprint map. Worked out on the
+// world map, then drawn centred if that is close in.
 function fitFoot(){
+  if(FPJ){ FPJ = null; if(FPSVG){ fpDraw(); if(S.fp) fpMark(); } }
   const keys = Object.keys((S.fp || footprint()).lit);
   if(!keys.length) return worldFoot();
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   const add = ([a, b, c, d]) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); };
-  keys.forEach(k => { const u = WM.byKey[k]; if(u){ const r = Math.max(u.w * 0.6, 20); add([u.c[0] - r, u.c[1] - r * 0.7, u.c[0] + r, u.c[1] + r * 0.7]); } });
+  keys.forEach(k => { const u = WM.byKey[k]; if(u){ const c = wmProject(u.ll[0], u.ll[1]), r = Math.max(u.w * 0.6, 20); add([c[0] - r, c[1] - r * 0.7, c[0] + r, c[1] + r * 0.7]); } });
   const sg = wmProject(HOME.lat, HOME.lon); add([sg[0], sg[1], sg[0], sg[1]]);
   const a = fpAspect(); let w = Math.max((x1 - x0) * 1.35, 260), h = Math.max((y1 - y0) * 1.35, 260 / a);
   if(w / h < a) w = h * a; else h = w / a;
   setFoot((x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w);
 }
-function worldFoot(){ setFoot(0, 0, WM.vb[2]); }
+function worldFoot(){ if(FPJ){ FPJ = null; if(FPSVG){ fpDraw(); if(S.fp) fpMark(); } } setFoot(0, 0, WM.vb[2]); }
 // Keeps the same middle and width when the map's shape changes (full screen, a turned iPad).
 function refitFoot(){ const v = FPV; if(!v) return; const a = fpAspect(); setFoot(v[0] + v[2] / 2 - v[2] / 2, v[1] + v[3] / 2 - v[2] / a / 2, v[2]); }
 function setFoot(x, y, w){
   const a = fpAspect(); w = Math.max(70, Math.min(WM.vb[2] * 1.05, w)); const h = w / a;
-  x = Math.max(-w * 0.25, Math.min(WM.vb[2] - w * 0.75, x)); y = Math.max(-h * 0.25, Math.min(WM.vb[3] - h * 0.75, y));
-  FPV = [x, y, w, h]; paintFoot();
+  // On the world map the view stays over the map; centred, it stays near the middle (the projection follows the view).
+  const b = FPJ ? [FPJ.x0 - 2000, FPJ.y0 - 1500, FPJ.x0 + 2000, FPJ.y0 + 1500] : [0, 0, WM.vb[2], WM.vb[3]];
+  x = Math.max(b[0] - w * 0.25, Math.min(b[2] - w * 0.75, x)); y = Math.max(b[1] - h * 0.25, Math.min(b[3] - h * 0.75, y));
+  FPV = [x, y, w, h]; paintFoot(); fpSettleSoon();
 }
 function zoomFoot(f, ux, uy){ const v = FPV; if(ux == null){ ux = v[0] + v[2] / 2; uy = v[1] + v[3] / 2; } const w = v[2] / f; setFoot(ux - (ux - v[0]) * (w / v[2]), uy - (uy - v[1]) * (w / v[2]), w); }
 let fpRaf = 0;
@@ -309,14 +456,16 @@ function footLabels(){
   const inView = (x, y) => x > v[0] && x < v[0] + v[2] && y > v[1] && y < v[1] + v[3];
   const cand = [];
   const litCountries = {};
-  Object.entries(lit).forEach(([k, o]) => { const u = WM.byKey[k]; if(!u) return; litCountries[u.cc] = litCountries[u.cc] || o.past; cand.push({ x:u.c[0], y:u.c[1], t:u.n, cls:o.past ? 'v' : 'u', pr:3, need:u.w * sc > 26 || sc > 0.9 }); });
-  Object.entries(litCountries).forEach(([cc, past]) => { const c = WM.countries[cc]; if(c) cand.push({ x:c[1], y:c[2], t:c[0], cls:'c ' + (past ? 'v' : 'u'), pr:sc > 0.9 ? 1 : 4, need:true }); });
+  // Label places are kept in latitude and longitude; `at` puts one on the map as drawn.
+  const at = (lat, lon, o) => { const p = fpProject(lat, lon); if(p) cand.push(Object.assign(o, { x:p[0], y:p[1] })); };
+  Object.entries(lit).forEach(([k, o]) => { const u = WM.byKey[k]; if(!u) return; litCountries[u.cc] = litCountries[u.cc] || o.past; at(u.ll[0], u.ll[1], { t:u.n, cls:o.past ? 'v' : 'u', pr:3, need:u.w * sc > 26 || sc > 0.9 }); });
+  Object.entries(litCountries).forEach(([cc, past]) => { const c = WM.countries[cc]; if(c) at(c[2], c[1], { t:c[0], cls:'c ' + (past ? 'v' : 'u'), pr:sc > 0.9 ? 1 : 4, need:true }); });
   // Countries you haven't been to are named once you zoom in; region names show inside the countries
   // you've been to, and everywhere once you're zoomed right in.
-  if(sc > 0.7) Object.entries(WM.countries).forEach(([cc, c]) => { if(!litCountries[cc] && c[3] * sc > 90) cand.push({ x:c[1], y:c[2], t:c[0], cls:'c', pr:2, need:true }); });
-  if(sc > 1.1) WM.units.forEach(u => { if(!lit[u.k] && (u.cc in litCountries || sc > 3) && u.w * sc > 46) cand.push({ x:u.c[0], y:u.c[1], t:u.n, cls:'', pr:0, need:true }); });
+  if(sc > 0.7) Object.entries(WM.countries).forEach(([cc, c]) => { if(!litCountries[cc] && c[3] * sc > 90) at(c[2], c[1], { t:c[0], cls:'c', pr:2, need:true }); });
+  if(sc > 1.1) WM.units.forEach(u => { if(!lit[u.k] && (u.cc in litCountries || sc > 3) && u.w * sc > 46) at(u.ll[0], u.ll[1], { t:u.n, cls:'', pr:0, need:true }); });
   // The city dots come first, so no label covers one: a label that would is moved just below or above it.
-  const placed = (S.fp || footprint()).dots.map(d => { const px = (d.x - v[0]) * sc, py = (d.y - v[1]) * sc; return [px - 5, py - 5, px + 5, py + 5]; });
+  const placed = (S.fp || footprint()).dots.map(d => fpProject(d.lat, d.lon)).filter(Boolean).map(([x, y]) => { const px = (x - v[0]) * sc, py = (y - v[1]) * sc; return [px - 5, py - 5, px + 5, py + 5]; });
   const H = el.clientHeight || 1; let html = '';
   cand.filter(c => c.need && inView(c.x, c.y)).sort((a, b) => b.pr - a.pr).forEach(c => {
     const px = (c.x - v[0]) * sc, py = (c.y - v[1]) * sc; const w = c.t.length * 6.8 + 10, h = 16;
@@ -331,8 +480,10 @@ function footLabels(){
 const FPP = { pts:new Map(), moved:0 };
 const fpUnits = (cx, cy) => { const b = document.getElementById('fpmap').getBoundingClientRect(); const v = FPV; return [v[0] + (cx - b.left) / b.width * v[2], v[1] + (cy - b.top) / b.height * v[3]]; };
 document.addEventListener('pointerdown', e => {
-  if(!e.target.closest || !e.target.closest('#fpmap') || e.target.closest('.wm-zoom') || !FPV) return;
-  FPP.pts.set(e.pointerId, [e.clientX, e.clientY]); FPP.moved = 0; FPP.user = true;
+  if(!e.target.closest || !e.target.closest('#fpmap')) return;
+  FPP.moved = 0; // a new touch: whatever it is, it's not the end of the last drag
+  if(e.target.closest('.wm-zoom') || !FPV) return;
+  FPP.pts.set(e.pointerId, [e.clientX, e.clientY]); FPP.user = true;
   if(FPP.pts.size === 2){ const [a, b] = [...FPP.pts.values()]; FPP.pinch = { d:Math.hypot(a[0] - b[0], a[1] - b[1]), w:FPV[2] }; }
 });
 document.addEventListener('pointermove', e => {
@@ -353,7 +504,7 @@ document.addEventListener('pointerup', fpEnd); document.addEventListener('pointe
 document.addEventListener('wheel', e => { if(!e.target.closest || !e.target.closest('#fpmap') || !e.ctrlKey || !FPV) return; e.preventDefault(); const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(Math.exp(-e.deltaY * 0.01), ux, uy); }, { passive:false });
 document.addEventListener('dblclick', e => { if(!e.target.closest || !e.target.closest('#fpmap') || e.target.closest('.wm-zoom') || !FPV) return; const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(2, ux, uy); });
 // A tap at the end of a drag is not a tap on a region.
-document.addEventListener('click', e => { if(FPP.moved > 8 && e.target.closest && e.target.closest('#fpmap')){ e.stopImmediatePropagation(); e.preventDefault(); FPP.moved = 0; } }, true);
+document.addEventListener('click', e => { if(FPP.moved > 8 && e.target.closest && e.target.closest('#fpmap') && !e.target.closest('.wm-zoom, .mapfullbtn')){ e.stopImmediatePropagation(); e.preventDefault(); FPP.moved = 0; } }, true);
 window.addEventListener('resize', () => { if(FPV && document.getElementById('fpmap')) refitFoot(); });
 function untilText(t, now){ const m = (+t.slice(0, 2) * 60 + +t.slice(3)) - (+now.slice(0, 2) * 60 + +now.slice(3)); if(m <= 0) return 'now'; const h = Math.floor(m / 60), mm = m % 60; return 'in ' + (h ? h + ' h' + (mm ? ' ' + mm + ' min' : '') : mm + ' min'); }
 function nextUp(i){
