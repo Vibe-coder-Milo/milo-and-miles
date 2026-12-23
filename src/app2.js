@@ -24,9 +24,11 @@ function syncBanner(){
 function pageHead(showSpent = false, extra = ''){
   const t = T(); const tt = totals(t);
   return `<div class="headpanel"><header class="pagehead"><div><label class="visually-hidden" for="tripName">Trip name</label><input id="tripName" class="titleinput" data-in="tripname" value="${esc(t.tripName)}" placeholder="Name this trip"></div>
-    <dl class="meta"><div><dt>Dates</dt><dd>${range(tripStart(t), tripEnd(t))}</dd></div><div><dt>Days</dt><dd>${t.kind === 'full' ? t.days.length : tripLen(t)}</dd></div>${showSpent ? `<div><dt>Spent</dt><dd>${fmt(t.baseCurrency, tt.all)}</dd></div>` : ''}</dl></header>${extra}</div>`;
+    <dl class="meta"><div><dt>Dates</dt><dd>${range(tripStart(t), tripEnd(t))}</dd></div><div><dt>Days</dt><dd>${t.kind === 'full' ? t.days.length : tripLen(t)}</dd></div>${showSpent ? `<div><dt>Spent</dt><dd>${fmt(t.baseCurrency, tt.all)}${tt.left ? `<span class="sub"> + ${esc(tt.left)} without a rate</span>` : ''}</dd></div>` : ''}</dl></header>${extra}</div>`;
 }
 const tripLabel = t => t.tripName || 'Untitled trip';
+// Expenses in a currency without an exchange rate aren't in the totals: say so wherever a total shows.
+const leftOutHTML = (tt, link) => tt.left ? `<p class="formerr">${I('alert','sm')}${esc(tt.left)} ${tt.left === 1 ? 'expense is' : 'expenses are'} left out until you add a rate for ${tt.missing.map(esc).join(' and ')}.${link ? ` <button type="button" class="link" data-act="nav" data-to="budget">Add it in Budget</button>` : ''}</p>` : '';
 // Who the trip was with: a work trip, solo, or with family. Picked on the Overview; tap the chosen one again to clear it.
 function whoPicker(sel, act, id){
   return `<div class="whorow"><span class="sub" id="${esc(id)}">Who went</span><div class="seg" role="group" aria-labelledby="${esc(id)}">${WHO.map(([k, l]) => `<button type="button" data-act="${esc(act)}" data-v="${esc(k)}" aria-pressed="${sel === k}">${I('who-' + k, 'sm')}${esc(l)}</button>`).join('')}</div></div>`;
@@ -84,8 +86,8 @@ function noDaysHTML(t){
 function spendSummary(t){
   const tt = totals(t); const cats = CATS.filter(c => tt.by[c.k]);
   return `<section class="summary box" aria-labelledby="h-spent">
-      <div><h2 id="h-spent" class="visually-hidden">Spending</h2><p class="sub">Spent so far, in ${esc(t.baseCurrency)}</p><p class="figure">${fmt(t.baseCurrency, tt.all)}</p><p class="sub">${rateLine(t)}</p></div>
-      ${cats.length ? `<dl class="bars">${barRows(t, tt, cats)}</dl>` : `<p class="sub">No expenses yet. <button type="button" class="link" data-act="nav" data-to="budget">Add them in Budget</button></p>`}
+      <div><h2 id="h-spent" class="visually-hidden">Spending</h2><p class="sub">Spent so far, in ${esc(t.baseCurrency)}</p><p class="figure">${fmt(t.baseCurrency, tt.all)}</p><p class="sub">${rateLine(t)}</p>${leftOutHTML(tt, true)}</div>
+      ${cats.length ? `<dl class="bars">${barRows(t, tt, cats)}</dl>` : t.expenses.length ? '' : `<p class="sub">No expenses yet. <button type="button" class="link" data-act="nav" data-to="budget">Add them in Budget</button></p>`}
     </section>`;
 }
 function barRows(t, tt, cats){ return cats.map(c => `<dt><span class="cat-ic c-${CATKEY[c.k]}">${I(c.ic,'sm')}</span>${esc(c.k)}</dt><dd><span class="track"><span class="fill c-${CATKEY[c.k]}" style="width:${(tt.by[c.k] / tt.all * 100).toFixed(1)}%"></span></span></dd><dd class="v">${fmt(t.baseCurrency, tt.by[c.k])}</dd>`).join(''); }
@@ -606,6 +608,7 @@ function searchResHTML(){
   if(S.picked) return `<div class="result ok">${I('check')}<div><b>${esc(S.picked.name)}</b><span>${esc(S.picked.addr || '')}</span> <button type="button" class="link" data-act="unpick">Pick another</button></div></div>`;
   if(S.searching && !S.results) return `<p class="sub">Searching…</p>`;
   const hits = S.results || [];
+  if(!hits.length && S.searchFailed) return `<div class="result warn">${I('alert')}<div><b>Search can't be reached${navigator.onLine ? '' : ': you\'re offline'}</b><span>Try again in a moment, paste a Google Maps or Amap link instead, or add it without a location.</span> <button type="button" class="link" data-act="amode" data-m="link">Use a link</button></div></div>`;
   if(!hits.length) return `<div class="result warn">${I('alert')}<div><b>Nothing found for “${esc(S.q)}”</b><span>Paste a Google Maps or Amap link for it instead, or add it without a location.</span> <button type="button" class="link" data-act="amode" data-m="link">Use a link</button></div></div>`;
   return `<ul class="results">${hits.map((h, k) => `<li><button type="button" data-act="pickres" data-i="${esc(k)}"><b>${esc(h.label)}</b><span>${esc(h.sub)}</span></button></li>`).join('')}</ul>`;
 }
@@ -618,9 +621,9 @@ function blankDraft(t, cat = 'Hotel'){
 }
 function draftPreview(){
   const t = T(); const d = S.draft; const m = catOf(d.cat).mode; const tb = t.baseCurrency; const cv = (n) => conv(t, d.cur, tb, n);
-  if(m === 'nights'){ const tot = parseFloat(d.total), n = parseInt(d.nights); if(!(tot > 0)) return { empty:true, big:'Fill in the total and nights to see the price per night' }; if(!(n > 0)) return { big:fmt(d.cur, tot), small:'Add the number of nights to see the price per night' }; return { big:`${fmt(d.cur, tot / n)} a night`, small:`${fmt(d.cur, tot)} for ${n} ${n === 1 ? 'night' : 'nights'}${d.cur !== tb ? `${isFinite(cv(1)) ? `, about ${fmt(tb, cv(tot / n))} a night` : `. Add a ${esc(d.cur)} rate to see it in ${esc(tb)}`}` : ''}` }; }
-  if(m === 'pax'){ const u = parseFloat(d.unit), q = parseInt(d.qty); if(!(u > 0)) return { empty:true, big:'Enter the price for one person and how many people' }; if(!(q > 0)) return { big:`${fmt(d.cur, u)} each`, small:'Add how many people to see the total' }; const sg = cv(u * q); return { big:`${fmt(d.cur, u * q)} in all`, small:`${q} ${q === 1 ? 'person' : 'people'} × ${fmt(d.cur, u)}${d.cur !== tb ? (isFinite(sg) ? `, about ${fmt(tb, sg)}` : `. Add a ${esc(d.cur)} rate to see it in ${esc(tb)}`) : ''}` }; }
-  const tot = parseFloat(d.total); if(!(tot > 0)) return { empty:true, big:'Enter the amount' }; return { big:fmt(d.cur, tot), small:d.cur !== tb ? (isFinite(cv(tot)) ? `About ${fmt(tb, cv(tot))}` : `Add a ${esc(d.cur)} rate to see it in ${esc(tb)}`) : '' };
+  if(m === 'nights'){ const tot = amt(d.total), n = parseInt(d.nights); if(!(tot > 0)) return { empty:true, big:'Fill in the total and nights to see the price per night' }; if(!(n > 0)) return { big:fmt(d.cur, tot), small:'Add the number of nights to see the price per night' }; return { big:`${fmt(d.cur, tot / n)} a night`, small:`${fmt(d.cur, tot)} for ${n} ${n === 1 ? 'night' : 'nights'}${d.cur !== tb ? `${isFinite(cv(1)) ? `, about ${fmt(tb, cv(tot / n))} a night` : `. Add a ${esc(d.cur)} rate to see it in ${esc(tb)}`}` : ''}` }; }
+  if(m === 'pax'){ const u = amt(d.unit), q = parseInt(d.qty); if(!(u > 0)) return { empty:true, big:'Enter the price for one person and how many people' }; if(!(q > 0)) return { big:`${fmt(d.cur, u)} each`, small:'Add how many people to see the total' }; const sg = cv(u * q); return { big:`${fmt(d.cur, u * q)} in all`, small:`${q} ${q === 1 ? 'person' : 'people'} × ${fmt(d.cur, u)}${d.cur !== tb ? (isFinite(sg) ? `, about ${fmt(tb, sg)}` : `. Add a ${esc(d.cur)} rate to see it in ${esc(tb)}`) : ''}` }; }
+  const tot = amt(d.total); if(!(tot > 0)) return { empty:true, big:'Enter the amount' }; return { big:fmt(d.cur, tot), small:d.cur !== tb ? (isFinite(cv(tot)) ? `About ${fmt(tb, cv(tot))}` : `Add a ${esc(d.cur)} rate to see it in ${esc(tb)}`) : '' };
 }
 function calcHTML(){ const p = draftPreview(); return `<div class="calc ${p.empty ? 'empty' : ''}" id="calc" aria-live="polite"><span class="big">${esc(p.big)}</span>${p.small ? `<span class="small">${esc(p.small)}</span>` : ''}</div>`; }
 function scrBudget(){
@@ -641,7 +644,7 @@ function scrBudget(){
   const cats = CATS.filter(c => tt.by[c.k]);
   return `<div class="screen">${syncBanner()}${pageHead()}
     <div class="bud-top">
-      <section class="box" aria-labelledby="h-tot" style="display:flex;flex-direction:column;gap:var(--space-lg)"><div><h2 id="h-tot" class="visually-hidden">Total</h2><p class="sub">Spent so far, in ${esc(t.baseCurrency)}</p><p class="figure">${fmt(t.baseCurrency, tt.all)}</p><p class="sub">${rateLine(t)}</p>${tt.left ? `<p class="formerr">${I('alert','sm')}${tt.left} ${tt.left === 1 ? 'expense is' : 'expenses are'} left out until you add a rate for ${tt.missing.join(' and ')}.</p>` : ''}</div>
+      <section class="box" aria-labelledby="h-tot" style="display:flex;flex-direction:column;gap:var(--space-lg)"><div><h2 id="h-tot" class="visually-hidden">Total</h2><p class="sub">Spent so far, in ${esc(t.baseCurrency)}</p><p class="figure">${fmt(t.baseCurrency, tt.all)}</p><p class="sub">${rateLine(t)}</p>${leftOutHTML(tt)}</div>
         ${cats.length ? `<dl class="bars">${barRows(t, tt, cats)}</dl>` : ''}
         <div class="grid2 bud-curs"><div class="field"><label for="lcur">Spending currency</label>${curSel('lcur', t.currency, 'data-in="lcur" aria-describedby="lcur-help"')}<span class="help" id="lcur-help">New expenses start in this currency</span></div><div class="field"><label for="bcur">Show totals in</label>${curSel('bcur', t.baseCurrency, 'data-in="bcur"')}</div></div>
         <fieldset class="rates"><legend>Exchange rate for this trip</legend><p class="sub">Enter the rate you actually got, for example from your money changer. Every total on this trip uses it.</p>

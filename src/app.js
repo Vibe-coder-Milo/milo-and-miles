@@ -117,6 +117,18 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const I = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const round2 = n => Math.round(n * 100) / 100;
+// A typed amount of money, written the way people write it: "60,000", "60 000", "1.234,56", "12,50", "¥1200",
+// "S$ 45.90", "1,23,456". A comma followed by three digits groups thousands; otherwise a lone comma is the decimal point
+// (as the iPad's number pad shows in many regions). NaN if it isn't an amount (also negative or absurdly big).
+function amt(s){
+  let v = String(s == null ? '' : s).trim().replace(/[\s\u00a0\u202f']/g, '').replace(/^[^\d.,-]+|[^\d.,]+$/g, '');
+  if(!/^\d[\d.,]*$|^[.,]\d+$/.test(v)) return NaN;
+  const lc = v.lastIndexOf(','), ld = v.lastIndexOf('.');
+  if(lc >= 0 && ld >= 0) v = lc > ld ? v.replace(/\./g, '').replace(',', '.') : v.replace(/,/g, '');
+  else if(lc >= 0) v = /^\d{1,3}(,\d{3})+$|^\d{1,2}(,\d{2})+,\d{3}$/.test(v) ? v.replace(/,/g, '') : v.split(',').length === 2 ? v.replace(',', '.') : 'x';
+  else if(v.split('.').length > 2) v = /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : 'x';
+  const n = Number(v); return isFinite(n) && n < 1e12 ? n : NaN;
+}
 function readJSON(k){ try{ const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
 function writeJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 function geoKey(place, city){ return (String(place).trim() + '|' + String(city || '').trim()).toLowerCase(); }
@@ -270,7 +282,23 @@ function loadLibrary(){
     const old = readJSON(LS_LEGACY);
     if(old && Array.isArray(old.days)){ const t = Object.assign(defaultTrip(), old, { id:uid() }); lib = { activeTripId:t.id, trips:{ [t.id]:t } }; }
   }
-  library = migrateLibrary(lib);
+  library = migrateLibrary(lib); libSeenAt = new Date().toISOString();
+}
+/* The app open in two tabs or windows. Each holds the library in memory and saves the whole of it (switching
+   tabs saves too), so without this one tab would write its older copy over what the other saved. When another
+   tab saves, this one takes that up instead, keeping only what was changed here since: a trip edited or added
+   here after this tab last read the library, and a trip deleted here. */
+let libSeenAt = '';           // when this tab last read the library from storage
+const libGone = new Set();    // trips deleted in this tab since then
+function adoptLibrary(theirs){
+  const mine = library, out = migrateLibrary(theirs); let keepMine = false;
+  Object.values(mine.trips).forEach(t => { const o = out.trips[t.id]; if(o ? t.updatedAt > o.updatedAt : t.updatedAt > libSeenAt){ out.trips[t.id] = t; keepMine = true; } });
+  libGone.forEach(id => { if(out.trips[id]){ delete out.trips[id]; keepMine = true; } });
+  Object.entries(mine.cityCache || {}).forEach(([k, g]) => { if(!out.cityCache[k]) out.cityCache[k] = g; });
+  if(out.trips[mine.activeTripId]) out.activeTripId = mine.activeTripId;
+  else if(!out.trips[out.activeTripId]) out.activeTripId = Object.keys(out.trips)[0] || null;
+  library = out; libSeenAt = new Date().toISOString(); libGone.clear();
+  if(keepMine) saveSoon();
 }
 // Where each city on the home map is, as looked up (or a remembered miss). Kept per device, and carried in
 // "Download all trips" so a loaded backup lights the map straight away. Every entry is rebuilt from checked
@@ -323,6 +351,9 @@ function setSaveFail(fail){
   if(!!fail === !!S.saveFail) return;
   S.saveFail = !!fail; render();
 }
+// Leaving the app (another app, another tab, closing it): save straight away. Locked data is scrambled first,
+// which takes a moment, so it starts now rather than after saveNow's short wait.
+function flushSave(){ clearTimeout(saveTimer); if(vault){ clearTimeout(sealTimer); if(vaultKey && library) seal(); return; } saveNow(); }
 function saveSoon(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
 // Call after any change to a trip. Marks it for sync and saves on this device.
 function changed(t = T()){
@@ -493,7 +524,7 @@ const dayLabel = (d, j) => `Day ${j + 1}${okDate(d.date) ? ', ' + dShort(d.date)
 /* ===== feedback ===== */
 function announce(msg){ const l = document.getElementById('live'); if(!l) return; l.textContent = ''; setTimeout(() => { l.textContent = msg; }, 30); }
 function undoToast(msg, fn){ clearTimeout(toast.t); document.querySelector('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.innerHTML = `<span>${esc(msg)}</span> <button type="button" class="link undo" data-act="undo">Undo</button>`; document.body.appendChild(t); S.undo = fn; toast.t = setTimeout(() => { t.remove(); S.undo = null; }, 7000); }
-function toast(msg){ clearTimeout(toast.t); document.querySelector('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); toast.t = setTimeout(() => t.remove(), 3600); }
+function toast(msg){ clearTimeout(toast.t); document.querySelector('.toast')?.remove(); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); toast.t = setTimeout(() => t.remove(), Math.max(3600, String(msg).length * 60)); }
 
 /* ===== screen state (not saved) ===== */
 const S = {
@@ -573,13 +604,14 @@ async function searchPlaces(query, cityHint){
   const q = cityHint ? `${query}, ${cityHint}` : query;
   try{
     const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lang=en`);
+    if(!res.ok) return null; // the search is busy or down, which is not the same as finding nothing
     const data = await res.json();
     if(!data || !Array.isArray(data.features)) return [];
     return data.features.map(f => {
       const p = f.properties || {}; const c = f.geometry && f.geometry.coordinates; if(!c) return null;
       return { lat:c[1], lon:c[0], label:p.name || p.street || query, sub:photonAddr(p) || 'No address details' };
     }).filter(Boolean);
-  }catch(e){ return []; }
+  }catch(e){ return null; } // offline, or no answer
 }
 async function geocodePlace(place, city){
   const r = await searchPlaces(place, city);
@@ -928,7 +960,7 @@ async function findFromText(p){
   let first = null;
   for(const [q, h] of tries){
     const res = await searchPlaces(q, h);
-    if(!res.length) continue;
+    if(!res || !res.length) continue;
     if(!first) first = res[0];
     const inTown = tk ? res.find(r => townKey(r.sub).includes(tk)) : res[0];
     if(inTown) return inTown;
@@ -1057,7 +1089,7 @@ const notYet = () => { if(Date.now() < unlockWait) throw Object.assign(new Error
 // Opens what the vault holds. Earlier versions held only the keys and token, with the trips readable
 // beside it; those are moved into the vault now.
 async function openPayload(p){
-  unlockFails = 0; unlockWait = 0;
+  unlockFails = 0; unlockWait = 0; libSeenAt = new Date().toISOString();
   if(vault.v === 3){ library = migrateLibrary(p.lib); sync.token = typeof p.token === 'string' ? p.token : ''; return; }
   library = migrateLibrary(readJSON(LS_KEY));
   SHARED_KEYS.forEach(k => { library[k] = cleanShared(k, p[k]); }); sync.token = typeof p.token === 'string' ? p.token : '';
@@ -1069,6 +1101,23 @@ async function rawFromPass(pass){
   try{ return { raw:await unbox(passKey, vault.pw), passKey }; }catch(e){ throw wrongTry(); }
 }
 const readPayload = async () => JSON.parse(new TextDecoder().decode(await unbox(vaultKey, vault)));
+// Another tab saved (see adoptLibrary). Returns true when this tab's library changed.
+async function otherTabSaved(e){
+  if(e.storageArea !== localStorage) return false;
+  if(e.key === LS_SYNC && e.newValue){ try{ const o = JSON.parse(e.newValue); if(o && typeof o === 'object'){ const token = sync.token; Object.assign(sync, o); if(vault || !o.token) sync.token = token; } }catch(_){} return false; }
+  if(e.key === LS_VAULT){
+    // Locked or unlocked differently in the other tab (lock turned on, or started again): start over.
+    if(!e.newValue || !vault || !vaultKey){ if(!isLocked()) location.reload(); return false; }
+    let v, p; try{ v = JSON.parse(e.newValue); p = JSON.parse(new TextDecoder().decode(await unbox(vaultKey, v))); }catch(_){ location.reload(); return false; }
+    vault = v; if(p && p.lib){ adoptLibrary(p.lib); if(typeof p.token === 'string') sync.token = p.token; return true; }
+    return false;
+  }
+  if(e.key === LS_KEY && !vault && library){
+    if(!e.newValue){ location.reload(); return false; } // the other tab turned the lock on
+    try{ adoptLibrary(JSON.parse(e.newValue)); return true; }catch(_){ return false; }
+  }
+  return false;
+}
 async function unlock(pass){
   notYet();
   if(!(vault.v >= 2)){
@@ -1165,7 +1214,15 @@ async function ghPut(path, data, sha, msg){ const j = await gh('/contents/' + pa
 // Uploads a trip. If it was edited while uploading, it stays marked for the next sync.
 async function pushTrip(id, sha, msg){ const m = syncMeta(id); const v = m.v || 0; const t = library.trips[id]; m.sha = await ghPut(`trips/${id}.json`, t, sha, msg + ' ' + (t.tripName || 'a trip')); m.dirty = (m.v || 0) !== v; }
 async function ghDelete(path, sha, msg){ await gh('/contents/' + path, { method:'DELETE', body:JSON.stringify({ message:msg, sha }) }); }
-const sameContent = (a, b) => JSON.stringify({ n:a.tripName, d:a.days, e:a.expenses, c:a.cities }) === JSON.stringify({ n:b.tripName, d:b.days, e:b.expenses, c:b.cities });
+// Two copies of a trip hold the same: everything a person wrote or chose (postcards, rates, currencies, who
+// went, dates included), but not when it was saved or where its places were looked up. Both are tidied the
+// same way first, and keys are compared in order, so only real differences count.
+const TRIP_NOT_CONTENT = ['id', 'createdAt', 'updatedAt', 'olderCopy', 'geocodeCache'];
+function tripContent(t){
+  const c = migrateState(JSON.parse(JSON.stringify(t)));
+  return JSON.stringify(c, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, kk) => { if(!(v === c && TRIP_NOT_CONTENT.includes(kk))) o[kk] = v[kk]; return o; }, {}) : v);
+}
+const sameContent = (a, b) => tripContent(a) === tripContent(b);
 function keepCopy(t){ const c = JSON.parse(JSON.stringify(t)); c.id = uid(); c.tripName = (t.tripName || 'Untitled trip') + ' (older copy)'; c.olderCopy = true; library.trips[c.id] = c; syncMeta(c.id).dirty = true; return c; }
 async function syncSettings(){
   const r = await ghGet('settings.json'); const remote = r ? r.data : {};
@@ -1308,12 +1365,20 @@ function importBackup(text){
   let cityAdds = 0;
   Object.entries(cleanCityCache(parsed.cityCache)).forEach(([k, g]) => { const have = library.cityCache[k]; if(!g.miss && (!have || have.miss)){ library.cityCache[k] = g; cityAdds++; } });
   if(cityAdds){ footCache.clear(); if(!FPP.user) FPV = null; }
-  // A trip already here with the same name and dates is the same trip loaded before, so it isn't added twice.
-  const sameAs = t => Object.values(library.trips).some(o => !o.olderCopy && o.tripName === t.tripName && tripStart(o) === tripStart(t) && tripEnd(o) === tripEnd(t));
-  let last = null, added = 0, skipped = 0;
-  list.forEach(x => { const t = migrateState(Object.assign(defaultTrip(), x, { id:uid() })); if(!t.tripName) t.tripName = 'Imported trip'; if(sameAs(t)){ skipped++; return; } library.trips[t.id] = t; syncMeta(t.id).dirty = true; last = t; added++; });
+  // A trip already here with the same name, dates and contents is the same trip loaded before, so it isn't added
+  // twice. With the same name and dates but different contents (an older or newer version), it is added
+  // alongside, marked "from backup", so nothing is lost either way and you can keep the one you want.
+  const twinOf = t => Object.values(library.trips).find(o => !o.olderCopy && o.tripName === t.tripName && tripStart(o) === tripStart(t) && tripEnd(o) === tripEnd(t));
+  let last = null, added = 0, skipped = 0, versions = 0, vname = '';
+  list.forEach(x => {
+    const t = migrateState(Object.assign(defaultTrip(), x, { id:uid() })); if(!t.tripName) t.tripName = 'Imported trip';
+    const twin = twinOf(t);
+    if(twin){ if(sameContent(twin, t)){ skipped++; return; } vname = t.tripName; t.tripName += ' (from backup)'; versions++; }
+    library.trips[t.id] = t; syncMeta(t.id).dirty = true; last = t; added++;
+  });
   if(!last){ toast((skipped === 1 ? 'That trip is already here.' : 'Those trips are already here.') + (cityAdds ? ' Their cities are now on your map.' : '')); if(cityAdds){ saveNow(); render(); } return; }
   library.activeTripId = last.id; S.day = 0; S.screen = added === 1 ? 'overview' : 'home';
   saveNow(); syncSoon(3000); render(); window.scrollTo(0, 0);
-  announce((added === 1 ? `Loaded ${last.tripName}` : `Loaded ${added} trips`) + (skipped ? `. ${skipped} already here, so skipped` : ''));
+  if(versions) toast(versions === 1 ? `${vname} is already here with different contents, so the backup's version is added as “from backup”. Keep the one you want.` : `${versions} trips are already here with different contents, so the backup's versions are added as “from backup”.`);
+  announce((added === 1 ? `Loaded ${last.tripName}` : `Loaded ${added} trips`) + (skipped ? `. ${skipped} already here, so skipped` : '') + (versions ? `. ${versions === 1 ? 'One differs from the trip of the same name here, so it is' : versions + ' differ from the trips of the same name here, so they are'} added as “from backup”` : ''));
 }

@@ -351,19 +351,20 @@ function addPlace(noPin = false){
   }
   resetAdd(); S.dialog = null; S.day = di; changed(); render();
 }
+const notAmt = v => `“${String(v).trim().slice(0, 20)}” isn't an amount. Type it like 60000 or 60,000.`;
 function saveExpense(){
   const t = T(); const d = S.draft; const m = catOf(d.cat).mode;
   const e = S.editing ? t.expenses.find(x => x.id === S.editing) : { id:uid() };
   const o = { category:d.cat, desc:d.desc.trim() || d.cat, date:d.date, currency:d.cur };
   const fail = (f, msg) => { S.expErr = { f, msg }; render(); document.getElementById(f)?.focus(); };
   if(m === 'pax'){
-    const u = parseFloat(d.unit), q = parseInt(d.qty);
-    if(!(u > 0)) return fail('funit', 'Enter the price for one person, then add the expense.');
+    const u = amt(d.unit), q = parseInt(d.qty);
+    if(!(u > 0)) return fail('funit', String(d.unit).trim() ? notAmt(d.unit) : 'Enter the price for one person, then add the expense.');
     if(!(q > 0)) return fail('fqty', 'Enter how many people, then add the expense.');
     Object.assign(o, { unit:u, qty:q, amount:round2(u * q), nights:undefined });
   } else {
-    const tot = parseFloat(d.total);
-    if(!(tot > 0)) return fail('ftotal', m === 'nights' ? 'Enter the total for the stay, then add the expense.' : 'Enter the amount, then add the expense.');
+    const tot = amt(d.total);
+    if(!(tot > 0)) return fail('ftotal', String(d.total).trim() ? notAmt(d.total) : m === 'nights' ? 'Enter the total for the stay, then add the expense.' : 'Enter the amount, then add the expense.');
     Object.assign(o, { amount:tot, nights:m === 'nights' ? (parseInt(d.nights) || undefined) : undefined, unit:undefined, qty:undefined });
   }
   S.expErr = null; Object.assign(e, o); ['unit','qty','nights'].forEach(k => { if(e[k] === undefined) delete e[k]; });
@@ -422,11 +423,18 @@ function openTrip(id, screen = 'overview'){ library.activeTripId = id; S.day = 0
 function deleteTrip(id){
   const t = library.trips[id]; if(!t) return;
   const m = sync.meta[id]; if(m && m.sha) sync.deleted[id] = m.sha;
-  delete library.trips[id]; delete sync.meta[id]; saveSync();
+  delete library.trips[id]; delete sync.meta[id]; libGone.add(id); saveSync();
   if(library.activeTripId === id) library.activeTripId = Object.keys(library.trips)[0] || null;
   saveNow(); syncSoon(3000); announce(`Deleted ${tripLabel(t)}`);
 }
-function datesBetween(a, b){ const out = []; if(!okDate(a)) return out; let d = a; const end = okDate(b) && b >= a ? b : a; while(d <= end && out.length < 120){ out.push(d); d = addDaysISO(d, 1); } return out; }
+const TRIP_MAX_DAYS = 366;
+function datesBetween(a, b){ const out = []; if(!okDate(a)) return out; let d = a; const end = okDate(b) && b >= a ? b : a; while(d <= end && out.length < TRIP_MAX_DAYS){ out.push(d); d = addDaysISO(d, 1); } return out; }
+// What's wrong with a first and last day typed for a trip, or '' if nothing.
+function tripDatesErr(from, to){
+  if(okDate(from) && okDate(to) && to < from) return 'The last day is before the first day. Check the dates.';
+  if(okDate(from) && okDate(to) && addDaysISO(from, TRIP_MAX_DAYS) <= to) return `A trip can be up to ${TRIP_MAX_DAYS} days long. Split a longer one into two trips.`;
+  return '';
+}
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if(!el) return;
@@ -510,6 +518,7 @@ document.addEventListener('click', e => {
     case 'opentrip': openTrip(el.dataset.id); break;
     case 'createtrip': {
       const n = S.newTrip; if(!n.name.trim()){ S.addErr = 'Give the trip a name first.'; break; }
+      if(tripDatesErr(n.from, n.to)){ S.addErr = tripDatesErr(n.from, n.to); break; }
       const tr = defaultTrip(); tr.tripName = n.name.trim(); tr.days = datesBetween(n.from, n.to).map(newDay);
       if(t){ tr.currency = t.currency; tr.baseCurrency = t.baseCurrency; }
       library.trips[tr.id] = tr; S.newTrip = { name:'', from:'', to:'' }; S.dialog = null; S.addErr = null; openTrip(tr.id); changed(tr); announce(`Created ${tr.tripName}`);
@@ -517,11 +526,12 @@ document.addEventListener('click', e => {
     case 'savepast': {
       const f = S.pastForm; const cs = f.cities.split(',').map(s => s.trim()).filter(Boolean);
       if(!f.name.trim() || !okDate(f.from) || !cs.length){ S.addErr = 'Add a name, a first day and at least one city.'; break; }
+      if(tripDatesErr(f.from, f.to)){ S.addErr = tripDatesErr(f.from, f.to); break; }
       const tr = Object.assign(defaultTrip(), { tripName:f.name.trim(), kind:'maponly', start:f.from, end:okDate(f.to) && f.to >= f.from ? f.to : f.from, ...(f.who ? { who:f.who } : {}), cities:cs.map(c => { const g = library.cityCache[c.toLowerCase()]; return g && !g.miss && g.name ? g.name : c; }) });
       library.trips[tr.id] = tr; changed(tr);
       S.pastForm = { name:'', from:'', to:'', cities:'', who:'' }; S.dialog = null; S.addErr = null; S.screen = 'home'; announce(`Added ${tr.tripName}. ${cs.join(' and ')} now on your map`); window.scrollTo(0, 0);
     } break;
-    case 'planfull': { const ds = datesBetween(t.start, t.end); t.days = (ds.length ? ds : ['']).map(newDay); t.days.forEach(d => { d.city = t.cities[0] || ''; }); t.kind = 'full'; changed(); S.screen = 'itinerary'; S.day = 0; } break;
+    case 'planfull': { const ds = datesBetween(t.start, t.end); if(tripDatesErr(t.start, t.end)) toast(`Only the first ${TRIP_MAX_DAYS} days are set up. Split a longer trip into two.`); t.days = (ds.length ? ds : ['']).map(newDay); t.days.forEach(d => { d.city = t.cities[0] || ''; }); t.kind = 'full'; changed(); S.screen = 'itinerary'; S.day = 0; } break;
     case 'firstday': { const v = document.getElementById('firstday').value; t.days.push(newDay(okDate(v) ? v : '')); changed(); S.screen = 'itinerary'; S.day = 0; } break;
     case 'askdeltrip': { const tr = library.trips[el.dataset.id]; confirmBox('Delete this trip?', `${esc(tripLabel(tr))} will be removed${sync.token ? ' from every device. Older versions stay in your GitHub history' : ' from this device'}.`, 'Delete the trip', () => { deleteTrip(tr.id); render(); }); } return;
     case 'askclear': confirmBox(`Clear ${esc(tripLabel(t))}?`, 'Every day, place, expense and postcard in it will be removed. The trip name stays.', 'Clear the trip', () => { t.days = []; t.expenses = []; t.rates = {}; t.postcards = {}; changed(); announce('Trip cleared'); render(); }); return;
@@ -627,7 +637,7 @@ async function runSearch(q){
   if(googleSearchOK()){ res = await searchPlacesGoogle(q, hint); if(res && !res.length && !nearCap('textSearch')) res = await searchPlacesGoogleText(q, hint); }
   if(!res) res = await searchPlaces(q, hint);
   if(seq !== searchSeq) return;
-  S.results = res || []; S.searching = false; paintResults();
+  S.searchFailed = !res; S.results = res || []; S.searching = false; paintResults();
 }
 // Rich-notes toolbar. Pressing a button must not take focus or the selection away from the editor (iPad too).
 document.addEventListener('pointerdown', e => { if(e.target.closest('.rte-btn')) e.preventDefault(); });
@@ -691,9 +701,14 @@ document.addEventListener('change', e => {
   const t = e.target; const trip = T();
   if(t.id === 'importFile'){ const file = t.files[0]; if(!file) return; const rd = new FileReader(); rd.onload = () => importBackup(rd.result); rd.readAsText(file); t.value = ''; return; }
   if(t.dataset.f === 'cur'){ S.draft.cur = t.value; const c = document.getElementById('calc'); if(c) c.outerHTML = calcHTML(); return; }
-  if(t.dataset.rate){ const v = parseFloat(String(t.value).replace(/,/g, '')); if(v > 0) trip.rates[t.dataset.rate] = v; else delete trip.rates[t.dataset.rate]; changed(); render(); return; }
+  if(t.dataset.rate){ const v = amt(t.value); if(v > 0) trip.rates[t.dataset.rate] = v; else delete trip.rates[t.dataset.rate]; changed(); render(); return; }
   switch(t.dataset.in){
-    case 'ddate': trip.days[S.day].date = t.value; changed(); render(); break;
+    case 'ddate': {
+      // Two days on one date would share a postcard and the day's spending, so a date already taken is refused.
+      const v = t.value, j = v ? trip.days.findIndex((dd, k) => k !== S.day && dd.date === v) : -1;
+      if(j >= 0){ t.value = trip.days[S.day].date; toast(`Day ${j + 1} is already ${dLong(v)}. Pick another date, or move a day with Earlier and Later on the Overview.`); break; }
+      trip.days[S.day].date = v; changed(); render();
+    } break;
     case 'ptime': case 'pdep': case 'parr': render(); document.getElementById(t.id)?.focus(); break;
     case 'ttime': render(); document.getElementById(t.id)?.focus(); break;
     case 'fdep': S.fDep = t.value; break;
@@ -831,7 +846,7 @@ function startApp(){
 if(vaultOn()){ S.gate = 'unlock'; render(); }
 else { loadLibrary(); if(dev.lock === 'skipped' || dev.lock === 'on') startApp(); else { S.gate = 'setup'; render(); } }
 bioAvailable().then(v => { S.bioAvail = v; if(S.screen === 'settings' || S.gate) render(); });
-window.addEventListener('pagehide', saveNow);
+window.addEventListener('pagehide', flushSave);
 // Countdowns, "Today" and the days counted so far are worked out when the page is drawn. An app left open
 // overnight, or brought back days later, draws again once the date has moved on (never mid-typing or mid-drag).
 function redrawIfNewDay(){
@@ -839,10 +854,12 @@ function redrawIfNewDay(){
   render();
 }
 document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'hidden'){ saveNow(); if(sync.token && Object.values(sync.meta).some(m => m.dirty)) syncNow(); }
+  if(document.visibilityState === 'hidden'){ flushSave(); if(sync.token && Object.values(sync.meta).some(m => m.dirty)) syncNow(); }
   else { redrawIfNewDay(); if(sync.token) syncNow(); }
 });
 window.addEventListener('pageshow', e => { if(e.persisted) redrawIfNewDay(); });
+// The app saved in another tab: show what it saved (not mid-typing or mid-drag; the next redraw shows it then).
+window.addEventListener('storage', e => { otherTabSaved(e).then(got => { if(got && !S.gate){ footCache.clear(); if(!S.dialog && !drag && !document.activeElement?.matches(TYPING_SEL)) render(); } }); });
 window.addEventListener('online', () => { if(sync.token) syncNow(); });
 window.addEventListener('offline', () => { if(sync.token){ S.syncState = 'offline'; paintSync(); } });
 window.addEventListener('resize', () => { clearTimeout(window.__rz); window.__rz = setTimeout(() => { Object.values(MAPS).forEach(M => { if(M && M.el.isConnected) M.resize(); }); }, 150); });
