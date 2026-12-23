@@ -163,8 +163,8 @@ def main():
     units, labels, countries, clabels, borders = rd('units'), rd('labels'), rd('countries'), rd('clabels'), rd('borders')
 
     to_ll = lambda lon, lat: (round(lon * QD), round(lat * QD))
-    def world(lon, lat):  # the app's world map (wmProject in app.js), for sizes
-        P = math.radians(lat); L = math.radians(((lon + ROT + 540) % 360) - 180); p2 = P * P; p4 = p2 * p2
+    def world(lon, lat, L=None):  # the app's world map (wmProject in app.js), for sizes; L: the turned longitude
+        P = math.radians(lat); L = math.radians(((lon + ROT + 540) % 360) - 180 if L is None else L); p2 = P * P; p4 = p2 * p2
         X = L * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)))
         Y = P * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)))
         return T[0] + K * X, T[1] - K * Y
@@ -176,8 +176,16 @@ def main():
         if not g: return []
         ls = g['coordinates'] if g['type'] == 'MultiLineString' else [g['coordinates']]
         return [[to_ll(*pt) for pt in l] for l in ls]
+    def world_ring(r):  # an outline on the world map, kept in one piece where it crosses the map's cut (New York)
+        out, prev = [], None
+        for x, y in r:
+            L = ((x / QD + ROT + 540) % 360) - 180
+            if prev is not None:
+                L += 360 * round((prev - L) / 360)
+            prev = L; out.append(world(0, y / QD, L))
+        return out
     def ring_area(r):  # in world-map units²
-        r = [world(x / QD, y / QD) for x, y in r]
+        r = world_ring(r)
         return abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(r, r[1:] + r[:1]))) / 2
     def dedupe(r):
         out = [r[0]]
@@ -198,7 +206,7 @@ def main():
             s.append(num(r[0][0]) + num(r[0][1]) + ''.join(num(x1 - x0) + num(y1 - y0) for (x0, y0), (x1, y1) in zip(r, r[1:])))
         return ' '.join(s)
     def size(rings):  # the width of the biggest piece, for labels and fitting the view
-        big = [world(x / QD, y / QD) for x, y in max(rings, key=ring_area)]
+        big = world_ring(max(rings, key=ring_area))
         xs = [p[0] for p in big]; ys = [p[1] for p in big]
         return round(max(max(xs) - min(xs), max(ys) - min(ys)))
 

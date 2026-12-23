@@ -282,7 +282,8 @@ function fpMark(){
    changes, so only the slant goes. Regions are found on longitude and latitude, whatever is drawn. */
 const FP_LOCAL = 1100, FP_WORLD = 1400; // view widths (map units) to switch at, apart so it doesn't flicker
 function fpScaleAt(lat, lon){ // the world map's map units per radian at a place, averaged over the two directions
-  const e = 0.01, [x, y] = wmProject(lat, lon), [xe] = wmProject(lat, lon + e), [, yn] = wmProject(lat + e, lon);
+  // On the turned longitude, so the step never wraps across the map's cut (at 76.2° W).
+  const e = 0.01, L = wmTurn(lon), [x, y] = wmProjectL(lat, L), [xe] = wmProjectL(lat, L + e), [, yn] = wmProjectL(lat + e, L);
   const r = e * Math.PI / 180; return Math.sqrt(Math.abs(xe - x) / (r * Math.max(0.05, Math.cos(lat * Math.PI / 180))) * Math.abs(y - yn) / r);
 }
 function fpLocal(lat, lon){
@@ -407,7 +408,9 @@ function fpSettle(){
   if(FPP.pts.size){ fpSettleSoon(); return; } // a finger is still down
   const v = FPV;
   if(v[2] > FP_WORLD){ if(FPJ) fpUse(null); return; }
-  const [lat, lon] = fpUnproject(FPJ, v[0] + v[2] / 2, v[1] + v[3] / 2);
+  const cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2, [lat, lon] = fpUnproject(FPJ, cx, cy);
+  // The middle of the view off the world map's rounded edge is no place on the ground: stay on the world map.
+  if(!FPJ){ const b = wmProject(lat, lon); if(Math.hypot(b[0] - cx, b[1] - cy) > 1) return; }
   if(v[2] < FP_LOCAL || FPJ){
     // Centred again once the view has moved a tenth of its width from the projection's middle, or out of what is drawn.
     const k = FPJ_DRAWN && FPJ_DRAWN.keep, inside = k && v[0] > k[0] && v[1] > k[1] && v[0] + v[2] < k[2] && v[1] + v[3] < k[3];
