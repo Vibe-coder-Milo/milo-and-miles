@@ -231,27 +231,94 @@ let FPSVG = null, FPLIT = '';
 let FPV = null; // the current view [x, y, w, h] in map units; null until first shown
 let FPJ = null; // the projection drawn: null for the whole world, else one centred on the view (see fpLocal)
 function footHTML(){
-  const fp = footprint(); S.fp = fp;
-  const sel = S.hlRegion && fp.lit[S.hlRegion]; wmPrep(); const su = S.hlRegion && WM.byKey[S.hlRegion];
-  const cap = sel ? `<div class="hcap"><b>${esc(su.n)}${su.n !== WM.countries[su.cc][0] ? ', ' + esc(WM.countries[su.cc][0]) : ''}</b><span class="sub">${esc(sel.cities.join(', '))}</span>${[...sel.trips].map(t => `<button type="button" class="link" data-act="opentrip" data-id="${esc(t.id)}">${esc(tripLabel(t))}, ${range(tripStart(t), tripEnd(t))}</button>`).join('')}<button type="button" class="iconbtn" data-act="fpu" data-k="${esc(S.hlRegion)}" aria-label="Close">${I('x','sm')}</button></div>` : '';
-  const pct = Math.max(fp.countries ? 1.5 : 0, fp.countries / 195 * 100).toFixed(1);
-  const upLine = n => n ? `<span class="fp-up">${esc(n)} coming up</span>` : '';
-  return `<div class="fp-card">
-      <div class="fp-stat main"><span class="sub">Countries<span class="wide"> lit up</span></span><p class="fp-num"><b>${fp.countries}</b><span>/ 195</span></p><div class="fp-bar" role="img" aria-label="${fp.countries} of 195 countries"><span style="width:${pct}%"></span></div>${upLine(fp.upCountries)}</div>
-      <div class="fp-stat main"><span class="sub">Regions<span class="wide"> lit up</span></span><p class="fp-num"><b>${fp.regions}</b></p>${upLine(fp.upRegions)}</div>
-      <div class="fp-stat"><span class="sub">Cities</span><p class="fp-num"><b>${fp.cities}</b></p></div>
-      <div class="fp-stat"><span class="sub">Days<span class="wide"> on the road</span></span><p class="fp-num"><b>${fp.days}</b></p></div>
-      <div class="fp-stat"><span class="sub">Trips</span><p class="fp-num"><b>${fp.trips}</b></p></div>
-    </div>
+  const fp = footprint(); S.fp = fp; wmPrep();
+  if(S.hlRegion && !fp.lit[S.hlRegion]) S.hlRegion = null;
+  const yrs = tripYears(); if(S.fpYear && (!yrs || S.fpYear < yrs[0] || S.fpYear >= yrs[1])) S.fpYear = null;
+  return `<div class="fp-card" id="fpcard">${fpStatsHTML(fp)}</div>
     <div class="fp-stage ${S.fpFull ? 'fpfull' : ''}" ${S.fpFull ? 'role="dialog" aria-modal="true" aria-labelledby="fpfull-h"' : ''}>
     ${S.fpFull ? `<div class="fp-fullbar"><h2 id="fpfull-h">Where you've been</h2><button type="button" class="btn" data-act="fpfull">${I('x','sm')}Close</button></div>` : ''}
-    <ul class="legend fp-legend" aria-label="Map key"><li><span class="key"></span>Visited</li><li><span class="key up"></span>Coming up</li></ul>
-    <div class="fp-map" id="fpmap" role="img" aria-label="World map with the places you've been lit up. Pinch, double-tap or use the buttons to zoom.">
-      <div class="fp-svgslot"></div><div id="fplabs" aria-hidden="true"></div>${S.fpFull ? '' : `<button type="button" class="iconbtn mapfullbtn" data-act="fpfull" aria-label="Show the map full screen">${I('expand')}</button>`}
-      <div class="wm-zoom"><button type="button" class="iconbtn" data-act="fpzoom" data-d="1" aria-label="Zoom in">${I('plus')}</button><button type="button" class="iconbtn" data-act="fpzoom" data-d="-1" aria-label="Zoom out">${I('minus')}</button><button type="button" class="btn btn--quiet wm-reset" data-act="fpfit">Fit my places</button><button type="button" class="btn btn--quiet wm-reset" data-act="fpworld">Whole world</button></div>
+    <div class="fp-map" id="fpmap" role="group" aria-label="World map with the places you've been lit up. Pinch, double-tap or use the buttons to zoom.">
+      <div class="fp-svgslot"></div><div id="fplabs" aria-hidden="true"></div><div id="fpbubs"></div>
+      <div class="fp-tools" role="group" aria-label="Map view">
+        ${S.fpFull ? '' : `<button type="button" class="iconbtn" data-act="fpfull" aria-label="Show the map full screen" title="Full screen">${I('expand')}</button>`}
+        <button type="button" class="iconbtn" data-act="fpzoom" data-d="1" aria-label="Zoom in" title="Zoom in">${I('plus')}</button>
+        <button type="button" class="iconbtn" data-act="fpzoom" data-d="-1" aria-label="Zoom out" title="Zoom out">${I('minus')}</button>
+        <button type="button" class="iconbtn" data-act="fpfit" aria-label="Fit my places" title="Fit my places">${I('fit')}</button>
+        <button type="button" class="iconbtn" data-act="fpworld" aria-label="Whole world" title="Whole world">${I('globe')}</button>
+      </div>
+      ${fpFilterHTML()}${fpPanelHTML(fp)}
     </div>
-    <p class="sub">Tap a lit region to see your trips there.</p>${cap}
+    ${yrs ? `<div class="fp-time"><label for="fpyear">Trips up to</label><input type="range" id="fpyear" min="${esc(yrs[0])}" max="${esc(yrs[1])}" step="1" value="${esc(S.fpYear || yrs[1])}" aria-valuetext="${esc(S.fpYear ? 'Up to ' + S.fpYear : 'All years')}"><output for="fpyear" id="fpyearout">${esc(S.fpYear || 'All years')}</output></div>` : ''}
+    <p class="sub fp-hint">Tap a lit region, a city or a country's bubble to see your trips there. Tap a number above for the list.</p>
     </div>`;
+}
+// When the map shows only some trips ("Who went", or the year slider): says which, and clears it.
+function fpFilterHTML(){
+  const who = WHO.find(([k]) => k === S.whoFilter);
+  const filt = [who ? who[1] : '', S.fpYear ? `trips up to ${S.fpYear}` : ''].filter(Boolean).join(' · ');
+  return filt ? `<button type="button" class="fp-filter" data-act="fpclear" aria-label="Showing ${esc(filt)}. Show all trips">${esc(filt)}${I('x','sm')}</button>` : '';
+}
+// The numbers above the map. Each opens its list on the map (Trips goes to the list of trips).
+function fpStatsHTML(fp){
+  const pct = Math.max(fp.countries ? 1.5 : 0, fp.countries / 195 * 100).toFixed(1);
+  const upLine = n => n ? `<span class="fp-up">${esc(n)} coming up</span>` : '';
+  const stat = (v, main, label, wide, num, extra, aria) => `<button type="button" class="fp-stat ${main ? 'main' : ''}" data-act="fplist" data-v="${v}" aria-pressed="${S.fpList === v}" aria-label="${esc(aria)}"><span class="sub">${label}<span class="wide">${wide}</span></span><span class="fp-num"><b>${esc(num)}</b>${v === 'countries' ? '<span>/ 195</span>' : ''}</span>${extra}</button>`;
+  return stat('countries', true, 'Countries', ' lit up', fp.countries, `<span class="fp-bar" aria-hidden="true"><span style="width:${esc(pct)}%"></span></span>${upLine(fp.upCountries)}`, `${fp.countries} of 195 countries. Show the list`)
+    + stat('regions', true, 'Regions', ' lit up', fp.regions, upLine(fp.upRegions), `${fp.regions} regions. Show the list`)
+    + stat('cities', false, 'Cities', '', fp.cities, '', `${fp.cities} cities. Show the list`)
+    + stat('years', false, 'Days', ' on the road', fp.days, '', `${fp.days} days on the road. Show them by year`)
+    + stat('trips', false, 'Trips', '', fp.trips, '', `${fp.trips} trips. Go to the list of trips`);
+}
+const fpYearsOf = trips => { const ys = [...trips].map(t => tripStart(t)).filter(okDate).map(d => d.slice(0, 4)).sort(); return ys.length ? (ys[0] === ys.at(-1) ? ys[0] : `first ${ys[0]}, last ${ys.at(-1)}`) : ''; };
+const fpPlural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const fpCountryName = cc => (WM.countries[cc] || [cc])[0];
+// The card on the map: a region you tapped, or the list behind one of the numbers.
+function fpPanelHTML(fp){
+  const close = `<button type="button" class="iconbtn fp-close" data-act="fppanelx" aria-label="Close">${I('x','sm')}</button>`;
+  const whoIcon = t => { const w = WHO.find(([k]) => k === t.who); return w ? `<span class="fp-who" title="${esc(w[1])}">${I('who-' + w[0], 'sm')}</span>` : ''; };
+  const tripRow = t => `<li><button type="button" class="fp-row" data-act="opentrip" data-id="${esc(t.id)}"><span class="fp-rowt">${esc(tripLabel(t))}</span><span class="sub">${range(tripStart(t), tripEnd(t))}</span>${whoIcon(t)}</button></li>`;
+  const sel = S.hlRegion && fp.lit[S.hlRegion], su = sel && WM.byKey[S.hlRegion];
+  if(sel && su){
+    const trips = [...sel.trips].sort((a, b) => String(tripStart(b)).localeCompare(String(tripStart(a))));
+    const cn = fpCountryName(su.cc), title = su.n + (su.n !== cn ? ', ' + cn : '');
+    const cities = sel.cities.filter(c => c.toLowerCase() !== su.n.toLowerCase());
+    const p = FPV && fpProject(su.ll[0], su.ll[1]), side = p && (p[0] - FPV[0]) / FPV[2] < 0.45 ? ' r' : '';
+    return `<section class="fp-panel two${side}" aria-label="${esc(title)}">${close}<button type="button" class="iconbtn fp-zoomto" data-act="fpzoomto" data-k="${esc(S.hlRegion)}" aria-label="Zoom here" title="Zoom here">${I('fit','sm')}</button><h3>${esc(title)}</h3>
+      <p class="sub">${esc(fpPlural(trips.length, 'trip', 'trips'))}${fpYearsOf(trips) ? ' · ' + esc(fpYearsOf(trips)) : ''}${cities.length ? ' · ' + esc(cities.join(', ')) : ''}${sel.past ? '' : ' · coming up'}</p>
+      <ul class="fp-rows">${trips.map(tripRow).join('')}</ul></section>`;
+  }
+  const L = S.fpList; if(!L || L === 'trips') return '';
+  let head = '', rows = '';
+  if(L === 'countries'){
+    const list = Object.entries(fp.byCountry).sort((a, b) => b[1].trips.size - a[1].trips.size || fpCountryName(a[0]).localeCompare(fpCountryName(b[0])));
+    head = `${fpPlural(list.length, 'country', 'countries')} on the map`;
+    rows = list.map(([cc, o]) => `<li><button type="button" class="fp-row" data-act="fpcountry" data-cc="${esc(cc)}"><span class="fp-rowt">${esc(fpCountryName(cc))}</span><span class="sub">${esc(fpPlural(o.trips.size, 'trip', 'trips'))} · ${esc(fpPlural(o.cities.length, 'city', 'cities'))}${o.past ? '' : ' · coming up'}</span></button></li>`).join('');
+  } else if(L === 'regions'){
+    const list = Object.entries(fp.lit).map(([k, o]) => [k, o, WM.byKey[k]]).filter(x => x[2]).sort((a, b) => fpCountryName(a[2].cc).localeCompare(fpCountryName(b[2].cc)) || a[2].n.localeCompare(b[2].n));
+    head = fpPlural(list.length, 'region', 'regions');
+    rows = list.map(([k, o, u]) => `<li><button type="button" class="fp-row" data-act="fpgo" data-k="${esc(k)}"><span class="fp-rowt">${esc(u.n)}</span><span class="sub">${esc(fpCountryName(u.cc))} · ${esc(fpPlural(o.trips.size, 'trip', 'trips'))}${o.past ? '' : ' · coming up'}</span></button></li>`).join('');
+  } else if(L === 'cities'){
+    const list = fp.dots.slice().sort((a, b) => a.name.localeCompare(b.name));
+    head = fpPlural(list.length, 'city', 'cities');
+    rows = list.map(d => { const u = WM.byKey[d.k]; return `<li><button type="button" class="fp-row" data-act="fpgo" data-k="${esc(d.k)}"><span class="fp-rowt">${esc(d.name)}</span><span class="sub">${esc(u ? (u.n !== fpCountryName(u.cc) ? u.n + ', ' : '') + fpCountryName(u.cc) : '')}${d.past ? '' : ' · coming up'}</span></button></li>`; }).join('');
+  } else if(L === 'years'){
+    const list = Object.entries(fp.years).sort((a, b) => b[0].localeCompare(a[0]));
+    head = 'Days on the road, by year';
+    rows = list.map(([y, o]) => `<li><div class="fp-row"><span class="fp-rowt">${esc(y)}</span><span class="sub">${esc(fpPlural(o.days.size, 'day', 'days'))} · ${esc(fpPlural(o.trips, 'trip', 'trips'))}</span></div></li>`).join('');
+  }
+  return `<section class="fp-panel" aria-label="${esc(head)}">${close}<h3>${esc(head)}</h3>${rows ? `<ul class="fp-rows">${rows}</ul>` : '<p class="sub">Nothing here yet.</p>'}</section>`;
+}
+// After the year slider moves: new numbers, lit regions and labels, without drawing the page again (so the
+// slider keeps the finger).
+function fpRefresh(){
+  const fp = footprint(); S.fp = fp;
+  const card = document.getElementById('fpcard'); if(card) card.innerHTML = fpStatsHTML(fp);
+  const map = document.getElementById('fpmap'); const old = map && map.querySelector('.fp-panel');
+  if(map){
+    const h = fpPanelHTML(fp); if(old) old.outerHTML = h || ''; else if(h) map.insertAdjacentHTML('beforeend', h);
+    const f = map.querySelector('.fp-filter'), fh = fpFilterHTML(); if(f) f.outerHTML = fh; else if(fh) map.querySelector('.fp-tools').insertAdjacentHTML('afterend', fh);
+  }
+  if(FPSVG){ fpMark(); paintFoot(); }
 }
 function mountFoot(){
   const slot = document.querySelector('#fpmap .fp-svgslot'); if(!slot) return;
@@ -266,15 +333,21 @@ function mountFoot(){
 }
 // Lit regions and city dots, put back whenever they or the projection change.
 function fpMark(){
-  const sig = JSON.stringify(Object.entries(S.fp.lit).map(([k, v]) => [k, v.past]).concat([S.hlRegion, FPJ && FPJ.id], S.fp.dots.map(d => [d.lat, d.lon, d.past])));
+  const fp = S.fp;
+  const sig = JSON.stringify(Object.entries(fp.lit).map(([k, v]) => [k, v.past]).concat([S.hlRegion, FPJ && FPJ.id], fp.dots.map(d => [d.lat, d.lon, d.past])));
   if(sig === FPLIT) return; FPLIT = sig;
-  FPSVG.querySelectorAll('.fp-u.v, .fp-u.u, .fp-u.hl').forEach(p => p.classList.remove('v', 'u', 'hl'));
-  Object.entries(S.fp.lit).forEach(([k, v]) => { const p = FPSVG.querySelector(`.fp-u[data-k="${CSS.escape(k)}"]`); if(p){ p.classList.add(v.past ? 'v' : 'u'); if(k === S.hlRegion) p.classList.add('hl'); p.parentNode.appendChild(p); } });
+  FPSVG.querySelectorAll('.fp-u.v, .fp-u.u, .fp-u.hl, .fp-u.c').forEach(p => p.classList.remove('v', 'u', 'hl', 'c'));
+  // Every region of a country you've been to is tinted lightly, so the countries counted above show as whole
+  // countries; the regions you've been to are lit strongly on top.
+  const seen = new Set(Object.keys(fp.byCountry).filter(cc => fp.byCountry[cc].past));
+  if(seen.size) FPSVG.querySelectorAll('.fp-u').forEach(p => { if(seen.has(p.dataset.k.split(':')[0])) p.classList.add('c'); });
+  Object.entries(fp.lit).forEach(([k, v]) => { const p = FPSVG.querySelector(`.fp-u[data-k="${CSS.escape(k)}"]`); if(p){ p.classList.add(v.past ? 'v' : 'u'); if(k === S.hlRegion) p.classList.add('hl'); p.parentNode.appendChild(p); } });
   // A dot on each city, so a small place (Seoul, Hong Kong) shows at any zoom. A dot is a round line end
-  // drawn at a fixed size on screen; the halo underneath keeps it clear of the region's colour.
-  const dots = S.fp.dots.map(d => ({ d, p:fpProject(d.lat, d.lon) })).filter(x => x.p).sort((a, b) => a.d.past - b.d.past);
-  const at = ({ p }) => `M${p[0].toFixed(2)} ${p[1].toFixed(2)}h.01`;
-  FPSVG.querySelector('.fp-dots').innerHTML = dots.length ? `<path class="fp-halo" d="${dots.map(at).join('')}"/>${dots.map(x => `<path class="fp-dot ${x.d.past ? 'v' : 'u'}" d="${at(x)}" data-act="fpu" data-k="${esc(x.d.k)}"><title>${esc(x.d.name)}</title></path>`).join('')}` : '';
+  // drawn at a fixed size on screen; the halo underneath keeps it clear of the region's colour. Over each dot
+  // lies a wider see-through one, so a finger finds it.
+  const dots = fp.dots.map(d => ({ d, p:fpProject(d.lat, d.lon) })).filter(x => x.p).sort((a, b) => a.d.past - b.d.past);
+  const at = ({ p }) => esc(`M${p[0].toFixed(2)} ${p[1].toFixed(2)}h.01`);
+  FPSVG.querySelector('.fp-dots').innerHTML = dots.length ? `<path class="fp-halo" d="${dots.map(at).join('')}"/>${dots.map(x => `<path class="fp-dot ${x.d.past ? 'v' : 'u'}" d="${at(x)}"/>`).join('')}${dots.map(x => `<path class="fp-hit" d="${at(x)}" data-act="fpu" data-k="${esc(x.d.k)}"><title>${esc(x.d.name)}</title></path>`).join('')}` : '';
 }
 
 /* The map's projections. The whole world is drawn in WM's Natural Earth projection, turned so Singapore is in
@@ -423,26 +496,37 @@ function fpSettle(){
 const fpAspect = () => { const el = document.getElementById('fpmap'); return el && el.clientHeight ? el.clientWidth / el.clientHeight : 2; };
 // Start zoomed to the places you've been (with Singapore in view), like a footprint map. Worked out on the
 // world map, then drawn centred if that is close in.
-function fitFoot(){
+function fitFoot(){ fitFootTo(Object.keys((S.fp || footprint()).lit), true); }
+// Fits the view to some regions (with home, for "Fit my places").
+function fitFootTo(keys, withHome){
   if(FPJ){ FPJ = null; if(FPSVG){ fpDraw(); if(S.fp) fpMark(); } }
-  const keys = Object.keys((S.fp || footprint()).lit);
+  keys = keys.filter(k => WM.byKey[k]);
   if(!keys.length) return worldFoot();
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   const add = ([a, b, c, d]) => { x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); };
   keys.forEach(k => { const u = WM.byKey[k]; if(u){ const c = wmProject(u.ll[0], u.ll[1]), r = Math.max(u.w * 0.6, 20); add([c[0] - r, c[1] - r * 0.7, c[0] + r, c[1] + r * 0.7]); } });
-  const sg = wmProject(HOME.lat, HOME.lon); add([sg[0], sg[1], sg[0], sg[1]]);
-  const a = fpAspect(); let w = Math.max((x1 - x0) * 1.35, 260), h = Math.max((y1 - y0) * 1.35, 260 / a);
+  if(withHome){ const sg = wmProject(HOME.lat, HOME.lon); add([sg[0], sg[1], sg[0], sg[1]]); }
+  const a = fpAspect(); let w = Math.max((x1 - x0) * 1.35, withHome ? 260 : 110), h = Math.max((y1 - y0) * 1.35, (withHome ? 260 : 110) / a);
   if(w / h < a) w = h * a; else h = w / a;
   setFoot((x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w);
 }
-function worldFoot(){ if(FPJ){ FPJ = null; if(FPSVG){ fpDraw(); if(S.fp) fpMark(); } } setFoot(0, 0, WM.vb[2]); }
+function worldFoot(){
+  if(FPJ){ FPJ = null; if(FPSVG){ fpDraw(); if(S.fp) fpMark(); } }
+  // Centred on home's side of the world when the map is too tall to show it all across.
+  const sg = wmProject(HOME.lat, HOME.lon), w = WM.vb[2]; setFoot(sg[0] - w / 2, WM.vb[3] / 2 - w / fpAspect() / 2, w);
+}
 // Keeps the same middle and width when the map's shape changes (full screen, a turned iPad).
 function refitFoot(){ const v = FPV; if(!v) return; const a = fpAspect(); setFoot(v[0] + v[2] / 2 - v[2] / 2, v[1] + v[3] / 2 - v[2] / a / 2, v[2]); }
 function setFoot(x, y, w){
-  const a = fpAspect(); w = Math.max(70, Math.min(WM.vb[2] * 1.05, w)); const h = w / a;
+  // The widest view shows the whole world across, or, on a tall map (an upright iPad in full screen), fills
+  // the height, so the world isn't a band between empty sea; then you pan sideways.
+  // When the width is held in, the view keeps its middle.
+  const a = fpAspect(), cx = x + w / 2, cy = y + w / a / 2;
+  w = Math.max(70, Math.min(WM.vb[2] * 1.05, Math.max(WM.vb[3] * 1.1 * a, 1500), w)); const h = w / a; x = cx - w / 2; y = cy - h / 2;
   // On the world map the view stays over the map; centred, it stays near the middle (the projection follows the view).
   const b = FPJ ? [FPJ.x0 - 2000, FPJ.y0 - 1500, FPJ.x0 + 2000, FPJ.y0 + 1500] : [0, 0, WM.vb[2], WM.vb[3]];
-  x = Math.max(b[0] - w * 0.25, Math.min(b[2] - w * 0.75, x)); y = Math.max(b[1] - h * 0.25, Math.min(b[3] - h * 0.75, y));
+  x = Math.max(b[0] - w * 0.25, Math.min(b[2] - w * 0.75, x));
+  y = h * 0.5 >= b[3] - b[1] ? (b[1] + b[3]) / 2 - h / 2 : Math.max(b[1] - h * 0.25, Math.min(b[3] - h * 0.75, y));
   FPV = [x, y, w, h]; paintFoot(); fpSettleSoon();
 }
 function zoomFoot(f, ux, uy){ const v = FPV; if(ux == null){ ux = v[0] + v[2] / 2; uy = v[1] + v[3] / 2; } const w = v[2] / f; setFoot(ux - (ux - v[0]) * (w / v[2]), uy - (uy - v[1]) * (w / v[2]), w); }
@@ -452,34 +536,84 @@ function paintFoot(){
   FPSVG.setAttribute('viewBox', FPV.map(n => n.toFixed(1)).join(' '));
   cancelAnimationFrame(fpRaf); fpRaf = requestAnimationFrame(footLabels);
 }
-// Labels: zoomed out, the names of countries you've been to; zoomed in, region names too
-// (lit ones first), wherever they fit without overlapping.
+// Labels. Zoomed out, each country you've been to is one bubble with its number of cities (the dots would
+// crowd into blots). Zoomed in, the dots show, with the regions you've been to in lime labels and country
+// names in plain bold; a label for a place you've been moves aside rather than being left out. The legend
+// lists only what the map shows.
+const FP_BUBBLES = 0.6; // screen pixels per map unit below which countries show as bubbles
 function footLabels(){
-  const host = document.getElementById('fplabs'); const el = document.getElementById('fpmap'); if(!host || !el || !FPV) return;
-  const v = FPV; const sc = el.clientWidth / v[2]; const lit = (S.fp || footprint()).lit;
-  el.classList.toggle('z2', sc > 0.9);
+  const host = document.getElementById('fplabs'), bubs = document.getElementById('fpbubs'), el = document.getElementById('fpmap'); if(!host || !el || !FPV) return;
+  const fp = S.fp || footprint(); const v = FPV; const W = el.clientWidth || 1, H = el.clientHeight || 1; const sc = W / v[2]; const lit = fp.lit;
+  const far = sc < FP_BUBBLES && fp.dots.length > 0;
+  el.classList.toggle('z2', sc > 0.9); el.classList.toggle('far', far);
   const inView = (x, y) => x > v[0] && x < v[0] + v[2] && y > v[1] && y < v[1] + v[3];
-  const cand = [];
-  const litCountries = {};
-  // Label places are kept in latitude and longitude; `at` puts one on the map as drawn.
-  const at = (lat, lon, o) => { const p = fpProject(lat, lon); if(p) cand.push(Object.assign(o, { x:p[0], y:p[1] })); };
-  Object.entries(lit).forEach(([k, o]) => { const u = WM.byKey[k]; if(!u) return; litCountries[u.cc] = litCountries[u.cc] || o.past; at(u.ll[0], u.ll[1], { t:u.n, cls:o.past ? 'v' : 'u', pr:3, need:u.w * sc > 26 || sc > 0.9 }); });
-  Object.entries(litCountries).forEach(([cc, past]) => { const c = WM.countries[cc]; if(c) at(c[2], c[1], { t:c[0], cls:'c ' + (past ? 'v' : 'u'), pr:sc > 0.9 ? 1 : 4, need:true }); });
-  // Countries you haven't been to are named once you zoom in; region names show inside the countries
-  // you've been to, and everywhere once you're zoomed right in.
-  if(sc > 0.7) Object.entries(WM.countries).forEach(([cc, c]) => { if(!litCountries[cc] && c[3] * sc > 90) at(c[2], c[1], { t:c[0], cls:'c', pr:2, need:true }); });
-  if(sc > 1.1) WM.units.forEach(u => { if(!lit[u.k] && (u.cc in litCountries || sc > 3) && u.w * sc > 46) at(u.ll[0], u.ll[1], { t:u.n, cls:'', pr:0, need:true }); });
-  // The city dots come first, so no label covers one: a label that would is moved just below or above it.
-  const placed = (S.fp || footprint()).dots.map(d => fpProject(d.lat, d.lon)).filter(Boolean).map(([x, y]) => { const px = (x - v[0]) * sc, py = (y - v[1]) * sc; return [px - 5, py - 5, px + 5, py + 5]; });
-  const H = el.clientHeight || 1; let html = '';
-  cand.filter(c => c.need && inView(c.x, c.y)).sort((a, b) => b.pr - a.pr).forEach(c => {
-    const px = (c.x - v[0]) * sc, py = (c.y - v[1]) * sc; const w = c.t.length * 6.8 + 10, h = 16;
-    const dy = [0, 14, -14].find(dy => { const r = [px - w / 2, py + dy - h / 2, px + w / 2, py + dy + h / 2]; return !placed.some(p => r[0] < p[2] && p[0] < r[2] && r[1] < p[3] && p[1] < r[3]); });
-    if(dy === undefined) return;
-    placed.push([px - w / 2, py + dy - h / 2, px + w / 2, py + dy + h / 2]);
-    html += `<span class="fp-lab ${c.cls}" style="left:${((c.x - v[0]) / v[2] * 100).toFixed(2)}%;top:${((py + dy) / H * 100).toFixed(2)}%">${esc(c.t)}</span>`;
-  });
-  host.innerHTML = html;
+  const px = (x, y) => [(x - v[0]) * sc, (y - v[1]) * (H / v[3])];
+  const placed = [], hits = r => placed.some(p => r[0] < p[2] && p[0] < r[2] && r[1] < p[3] && p[1] < r[3]);
+  let html = '', bhtml = '';
+  const hp = fpProject(HOME.lat, HOME.lon), homeIn = hp && inView(hp[0], hp[1]);
+  // The key: only what is on the map now.
+  const anyPast = Object.values(lit).some(o => o.past), anyUp = Object.values(lit).some(o => !o.past);
+  const key = [anyPast ? '<li><span class="k k-reg"></span>Visited region</li><li><span class="k k-cty"></span>Visited country</li>' : '',
+    fp.dots.length ? (far ? '<li><span class="k k-bub">3</span>Cities there</li>' : '<li><span class="k k-dot"></span>City</li>') : '',
+    anyUp ? '<li><span class="k k-up"></span>Coming up</li>' : '', homeIn ? `<li>${I('home','sm')}Home</li>` : ''].join('');
+  let k = el.querySelector('.fp-key'); if(!k){ k = document.createElement('ul'); k.className = 'fp-key'; k.setAttribute('aria-label', 'Map key'); el.appendChild(k); }
+  if(k.innerHTML !== key) k.innerHTML = key;
+  // Labels keep clear of the key, the buttons and the filter.
+  const mb = el.getBoundingClientRect();
+  el.querySelectorAll('.fp-key, .fp-tools, .fp-filter').forEach(n => { const r = n.getBoundingClientRect(); if(r.width) placed.push([r.left - mb.left - 4, r.top - mb.top - 4, r.right - mb.left + 4, r.bottom - mb.top + 4]); });
+  // Home first: everything else keeps clear of it.
+  if(homeIn){ const [x, y] = px(hp[0], hp[1]); placed.push([x - 10, y - 10, x + 10, y + 10]); html += `<span class="fp-home" style="left:${esc((x / W * 100).toFixed(2))}%;top:${esc((y / H * 100).toFixed(2))}%">${I('home','sm')}</span>`; }
+  if(far){
+    // One bubble a country, where its cities are, the busiest first; a bubble that would cover another moves aside.
+    const list = Object.entries(fp.byCountry).map(([cc, o]) => {
+      const ps = fp.dots.filter(d => d.k.split(':')[0] === cc).map(d => fpProject(d.lat, d.lon)).filter(Boolean);
+      if(!ps.length) return null; const x = ps.reduce((a, p) => a + p[0], 0) / ps.length, y = ps.reduce((a, p) => a + p[1], 0) / ps.length;
+      return { cc, o, x, y };
+    }).filter(b => b && inView(b.x, b.y)).sort((a, b) => b.o.cities.length - a.o.cities.length);
+    // Where a bubble can go: on its cities, else in rings around them; with its name if there's room, else as
+    // just its number (the name is still its label and tooltip).
+    const ring = (w, h, far) => { const out = [[0, 0]]; (far ? [2] : [1]).forEach(r => [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].forEach(([dx, dy]) => out.push([dx * r * (w / 2 + 14) / 1.6, dy * r * (h + 4)]))); return out; };
+    const free = (x, y, w, h, far) => ring(w, h, far).map(([dx, dy]) => [x + dx, y + dy]).find(([cx, cy]) => cx - w / 2 > 2 && cx + w / 2 < W - 50 && cy - h / 2 > 2 && cy + h / 2 < H - 2 && !hits([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]));
+    // A country with no room anywhere near joins the nearest bubble, which then zooms in on them all.
+    const out = [];
+    list.forEach(b => {
+      const [x, y] = px(b.x, b.y), name = fpCountryName(b.cc), h = 32;
+      // Close by with its name, else close by as a number, else a little further out as a number.
+      const wide = name.length * 7.2 + 50; let w = wide, small = false, at = free(x, y, w, h);
+      if(!at){ at = free(x, y, 34, h); if(at){ small = true; w = 34; } }
+      if(!at){ at = free(x, y, 34, h, true); if(at){ small = true; w = 34; } }
+      if(!at && out.length){ const near = out.reduce((m, o) => Math.hypot(o.x - x, o.y - y) < Math.hypot(m.x - x, m.y - y) ? o : m); near.all.push(b); return; }
+      if(!at) at = [x, y];
+      placed.push([at[0] - w / 2, at[1] - h / 2, at[0] + w / 2, at[1] + h / 2]);
+      out.push({ x:at[0], y:at[1], small, all:[b] });
+    });
+    out.forEach(g => {
+      const names = g.all.map(b => fpCountryName(b.cc)), n = g.all.reduce((a, b) => a + b.o.cities.length, 0);
+      const t = new Set(g.all.flatMap(b => [...b.o.trips])).size, past = g.all.some(b => b.o.past);
+      const what = `${names.join(', ')}: ${fpPlural(n, 'city', 'cities')} on ${fpPlural(t, 'trip', 'trips')}`;
+      const label = g.small ? '' : names[0] + (names.length > 1 ? ` +${names.length - 1}` : '');
+      bhtml += `<button type="button" class="fp-bub ${past ? 'v' : 'u'}${g.small ? ' sm' : ''}" data-act="fpcountry" data-cc="${esc(g.all.map(b => b.cc).join(','))}" style="left:${esc((g.x / W * 100).toFixed(2))}%;top:${esc((g.y / H * 100).toFixed(2))}%" aria-label="${esc(what + '. Zoom in')}" title="${esc(what)}"><b>${esc(n)}</b>${esc(label)}</button>`;
+    });
+  } else {
+    fp.dots.forEach(d => { const p = fpProject(d.lat, d.lon); if(!p) return; const [x, y] = px(p[0], p[1]); placed.push([x - 5, y - 5, x + 5, y + 5]); });
+    const cand = [];
+    const at = (lat, lon, o) => { const p = fpProject(lat, lon); if(p) cand.push(Object.assign(o, { x:p[0], y:p[1] })); };
+    Object.entries(lit).forEach(([k, o]) => { const u = WM.byKey[k]; if(u) at(u.ll[0], u.ll[1], { t:u.n, cls:o.past ? 'v' : 'u', pr:3, need:u.w * sc > 26 || sc > 0.9, move:true }); });
+    Object.entries(fp.byCountry).forEach(([cc, o]) => { const c = WM.countries[cc]; if(c) at(c[2], c[1], { t:c[0], cls:'c cv', pr:4, need:true, move:2 }); });
+    // Countries you haven't been to are named once you zoom in; region names show inside the countries
+    // you've been to, and everywhere once you're zoomed right in.
+    if(sc > 0.7) Object.entries(WM.countries).forEach(([cc, c]) => { if(!fp.byCountry[cc] && c[3] * sc > 90) at(c[2], c[1], { t:c[0], cls:'c', pr:2, need:true }); });
+    if(sc > 1.1) WM.units.forEach(u => { if(!lit[u.k] && (u.cc in fp.byCountry || sc > 3) && u.w * sc > 46) at(u.ll[0], u.ll[1], { t:u.n, cls:'', pr:0, need:true }); });
+    cand.filter(c => c.need && inView(c.x, c.y)).sort((a, b) => b.pr - a.pr).forEach(c => {
+      const [x, y] = px(c.x, c.y); const w = c.t.length * (c.cls.includes('c') ? 7.4 : 6.8) + 10, h = 16;
+      const spots = c.move ? [[0, 0], [0, 14], [0, -14], [0, 26], [0, -26], [w / 2 + 8, 0], [-w / 2 - 8, 0]].concat(c.move > 1 ? [[0, 40], [0, -40], [w / 2 + 8, 24], [-w / 2 - 8, -24], [w / 2 + 8, -24], [-w / 2 - 8, 24], [0, 60], [0, -60], [w + 16, 0], [-w - 16, 0]] : []) : [[0, 0]];
+      const s = spots.find(([dx, dy]) => !hits([x + dx - w / 2, y + dy - h / 2, x + dx + w / 2, y + dy + h / 2])); if(!s) return;
+      const cx = x + s[0], cy = y + s[1]; placed.push([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]);
+      html += `<span class="fp-lab ${c.cls}" style="left:${esc((cx / W * 100).toFixed(2))}%;top:${esc((cy / H * 100).toFixed(2))}%">${esc(c.t)}</span>`;
+    });
+  }
+  if(!fp.dots.length && (S.whoFilter || S.fpYear)) html += '<p class="fp-none">No trips match these choices.</p>';
+  host.innerHTML = html; if(bubs) bubs.innerHTML = bhtml;
 }
 // Drag to pan, pinch or ctrl-scroll (trackpad pinch) to zoom, double-tap to zoom in.
 const FPP = { pts:new Map(), moved:0 };
@@ -487,7 +621,7 @@ const fpUnits = (cx, cy) => { const b = document.getElementById('fpmap').getBoun
 document.addEventListener('pointerdown', e => {
   if(!e.target.closest || !e.target.closest('#fpmap')) return;
   FPP.moved = 0; // a new touch: whatever it is, it's not the end of the last drag
-  if(e.target.closest('.wm-zoom') || !FPV) return;
+  if(e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key') || !FPV) return;
   FPP.pts.set(e.pointerId, [e.clientX, e.clientY]); FPP.user = true;
   if(FPP.pts.size === 2){ const [a, b] = [...FPP.pts.values()]; FPP.pinch = { d:Math.hypot(a[0] - b[0], a[1] - b[1]), w:FPV[2] }; }
 });
@@ -507,9 +641,9 @@ document.addEventListener('pointermove', e => {
 const fpEnd = e => { FPP.pts.delete(e.pointerId); if(FPP.pts.size < 2) FPP.pinch = null; };
 document.addEventListener('pointerup', fpEnd); document.addEventListener('pointercancel', fpEnd);
 document.addEventListener('wheel', e => { if(!e.target.closest || !e.target.closest('#fpmap') || !e.ctrlKey || !FPV) return; e.preventDefault(); const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(Math.exp(-e.deltaY * 0.01), ux, uy); }, { passive:false });
-document.addEventListener('dblclick', e => { if(!e.target.closest || !e.target.closest('#fpmap') || e.target.closest('.wm-zoom') || !FPV) return; const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(2, ux, uy); });
+document.addEventListener('dblclick', e => { if(!e.target.closest || !e.target.closest('#fpmap') || e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key, .fp-bub') || !FPV) return; const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(2, ux, uy); });
 // A tap at the end of a drag is not a tap on a region.
-document.addEventListener('click', e => { if(FPP.moved > 8 && e.target.closest && e.target.closest('#fpmap') && !e.target.closest('.wm-zoom, .mapfullbtn')){ e.stopImmediatePropagation(); e.preventDefault(); FPP.moved = 0; } }, true);
+document.addEventListener('click', e => { if(FPP.moved > 8 && e.target.closest && e.target.closest('#fpmap') && !e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key')){ e.stopImmediatePropagation(); e.preventDefault(); FPP.moved = 0; } }, true);
 window.addEventListener('resize', () => { if(FPV && document.getElementById('fpmap')) refitFoot(); });
 function untilText(t, now){ const m = (+t.slice(0, 2) * 60 + +t.slice(3)) - (+now.slice(0, 2) * 60 + +now.slice(3)); if(m <= 0) return 'now'; const h = Math.floor(m / 60), mm = m % 60; return 'in ' + (h ? h + ' h' + (mm ? ' ' + mm + ' min' : '') : mm + ' min'); }
 function nextUp(i){

@@ -508,7 +508,21 @@ document.addEventListener('click', e => {
     case 'locknow': lockNow(); return;
     case 'close': case 'closebg': S.dialog = null; S.addErr = null; break;
     case 'confirmyes': { const fn = S.confirm.fn; S.dialog = null; fn(); } break;
-    case 'fpu': { const k = el.dataset.k; if(S.fp && S.fp.lit[k]){ S.hlRegion = S.hlRegion === k ? null : k; break; } return; }
+    case 'fpu': { const k = el.dataset.k; if(S.fp && S.fp.lit[k]){ S.hlRegion = S.hlRegion === k ? null : k; S.fpList = null; break; } return; }
+    case 'fppanelx': S.hlRegion = null; S.fpList = null; break;
+    case 'fplist': {
+      const v = ['countries', 'regions', 'cities', 'years', 'trips'].find(x => x === el.dataset.v); if(!v) return;
+      if(v === 'trips'){ S.fpList = null; S.hlRegion = null; render(); document.getElementById('h-trips')?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+      S.fpList = S.fpList === v ? null : v; S.hlRegion = null; break;
+    }
+    case 'fpcountry': {
+      // One country, or a group of them (a bubble that took in its crowded neighbours).
+      const keys = (el.dataset.cc || '').split(',').flatMap(cc => S.fp && S.fp.byCountry[cc] ? [...S.fp.byCountry[cc].keys] : []);
+      if(!keys.length) return; S.fpList = null; S.hlRegion = null; render(); FPP.user = true; fitFootTo(keys); return;
+    }
+    case 'fpgo': { const k = el.dataset.k; if(!S.fp || !S.fp.lit[k]) return; S.fpList = null; S.hlRegion = k; render(); FPP.user = true; fitFootTo([k]); return; }
+    case 'fpzoomto': { const k = el.dataset.k; if(!S.fp || !S.fp.lit[k]) return; FPP.user = true; fitFootTo([k]); return; }
+    case 'fpclear': S.whoFilter = ''; S.fpYear = null; break;
     case 'fpzoom': FPP.user = true; zoomFoot(el.dataset.d === '1' ? 2 : 0.5); return;
     case 'fpfit': fitFoot(); return;
     case 'fpworld': worldFoot(); return;
@@ -660,7 +674,14 @@ document.addEventListener('paste', e => {
   try{ document.execCommand('insertText', false, txt); }catch(err){}
 });
 document.addEventListener('input', e => {
-  const t = e.target; const trip = T(); const d = trip && trip.days[S.day];
+  const t = e.target;
+  if(t.id === 'fpyear'){
+    // The year slider: at its right end it shows every trip.
+    const y = Math.round(+t.value), max = +t.max; S.fpYear = y >= max || !Number.isFinite(y) ? null : y;
+    const o = document.getElementById('fpyearout'); if(o) o.textContent = S.fpYear || 'All years';
+    t.setAttribute('aria-valuetext', S.fpYear ? 'Up to ' + S.fpYear : 'All years'); fpRefresh(); return;
+  }
+  const trip = T(); const d = trip && trip.days[S.day];
   if(t.dataset.f){ S.draft[t.dataset.f] = t.value; if(S.expErr && t.id === S.expErr.f){ S.expErr = null; t.removeAttribute('aria-invalid'); document.getElementById('experr')?.remove(); } const c = document.getElementById('calc'); if(c) c.outerHTML = calcHTML(); return; }
   if(t.dataset.pf){ S.pastForm[t.dataset.pf] = t.value; if(t.dataset.pf === 'cities'){ clearTimeout(pastTimer); pastTimer = setTimeout(() => { const el = document.getElementById('pcheck'); if(el) el.innerHTML = pastCheckHTML(t.value.split(',').map(s => s.trim()).filter(Boolean)); }, 600); } return; }
   if(t.dataset.nt){ S.newTrip[t.dataset.nt] = t.value; return; }

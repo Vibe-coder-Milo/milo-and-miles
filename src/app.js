@@ -810,27 +810,43 @@ const regionName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f
 const COUNTS_AS = { HK:'CN', MO:'CN' }; // for the country count
 function footprint(){
   // Older copies are left out, and a day covered by two trips (a map-only trip and a planned one) counts once.
-  const lit = {}, dots = []; let trips = 0; const dates = new Set(), cityNames = new Set();
-  realTrips().forEach(t => { const tv = travelled(t); if(tv.days){ trips++; tv.dates.forEach(d => dates.add(d)); tv.cities.forEach(c => cityNames.add(c.toLowerCase())); } });
+  const lit = {}, dots = []; let trips = 0; const dates = new Set(), cityNames = new Set(), years = {};
+  mapTrips().forEach(t => { const tv = travelled(t); if(tv.days){ trips++; tv.dates.forEach(d => dates.add(d)); tv.cities.forEach(c => cityNames.add(c.toLowerCase())); const yr = y => years[y] || (years[y] = { trips:0, days:new Set() }); yr(tv.dates[0].slice(0, 4)).trips++; tv.dates.forEach(d => yr(d.slice(0, 4)).days.add(d)); } });
   const days = dates.size;
+  // Each country on the map (Hong Kong and Macau apart, as drawn): its trips, cities and lit regions.
+  const byCountry = {};
   mapCities().forEach(c => {
     const k = cityUnit(c.name, c.pt); if(!k) return;
     dots.push({ lat:c.pt.lat, lon:c.pt.lon, k, past:c.past, name:c.name });
     const o = lit[k] || (lit[k] = { past:false, cities:[], trips:new Set() });
     o.past = o.past || c.past; if(!o.cities.includes(c.name)) o.cities.push(c.name); c.trips.forEach(t => o.trips.add(t));
+    const cc = k.split(':')[0], bc = byCountry[cc] || (byCountry[cc] = { past:false, cities:[], trips:new Set(), keys:new Set() });
+    bc.past = bc.past || c.past; if(!bc.cities.includes(c.name)) bc.cities.push(c.name); c.trips.forEach(t => bc.trips.add(t)); bc.keys.add(k);
   });
   const ccOf = k => { const cc = k.split(':')[0]; return COUNTS_AS[cc] || cc; };
   const past = Object.keys(lit).filter(k => lit[k].past), ahead = Object.keys(lit).filter(k => !lit[k].past);
   const countries = new Set(past.map(ccOf)), aheadCountries = new Set(ahead.map(ccOf).filter(c => !countries.has(c)));
   // Places only light up once a trip's days there have passed. Planned ones are counted separately.
-  return { lit, dots, regions:past.length, countries:countries.size, upRegions:ahead.length, upCountries:aheadCountries.size, days, trips, cities:cityNames.size };
+  return { lit, dots, byCountry, years, regions:past.length, countries:countries.size, upRegions:ahead.length, upCountries:aheadCountries.size, days, trips, cities:cityNames.size };
 }
 
 /* ===== cities on the home map ===== */
 const realTrips = () => Object.values(library.trips).filter(t => !t.olderCopy);
+// The trips the Home map shows: all of them, or those picked with "Who went" and the year slider
+// (trips that began in that year or before).
+function mapTrips(){
+  const who = WHO.some(([k]) => k === S.whoFilter) ? S.whoFilter : '', y = S.fpYear;
+  return realTrips().filter(t => (!who || t.who === who) && (!y || (okDate(tripStart(t)) && +tripStart(t).slice(0, 4) <= y)));
+}
+// The years the trips began in, for the year slider: [first, last], or null when there's only one.
+function tripYears(){
+  const ys = realTrips().map(t => tripStart(t)).filter(okDate).map(d => +d.slice(0, 4));
+  if(!ys.length) return null; const a = Math.min(...ys), b = Math.max(...ys, today().getFullYear());
+  return a < b ? [a, b] : null;
+}
 function mapCities(){
   const out = new Map();
-  realTrips().forEach(t => {
+  mapTrips().forEach(t => {
     const seen = travelled(t).cities.map(c => c.toLowerCase());
     tripCities(t).forEach(name => {
       const pt = cityPoint(name, t); if(!pt) return;
