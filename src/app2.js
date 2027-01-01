@@ -246,10 +246,11 @@ function footHTML(){
         <button type="button" class="iconbtn" data-act="fpfit" aria-label="Fit my places" title="Fit my places">${I('fit')}</button>
         <button type="button" class="iconbtn" data-act="fpworld" aria-label="Whole world" title="Whole world">${I('globe')}</button>
       </div>
+      <button type="button" class="fp-keybtn" data-act="fpkey" aria-controls="fpkey" aria-expanded="${S.fpKey ? 'true' : 'false'}">Key</button>
       ${fpFilterHTML()}${fpPanelHTML(fp)}
     </div>
     ${yrs ? `<div class="fp-time"><label for="fpyear">Trips up to</label><input type="range" id="fpyear" min="${esc(yrs[0])}" max="${esc(yrs[1])}" step="1" value="${esc(S.fpYear || yrs[1])}" aria-valuetext="${esc(S.fpYear ? 'Up to ' + S.fpYear : 'All years')}"><output for="fpyear" id="fpyearout">${esc(S.fpYear || 'All years')}</output></div>` : ''}
-    <p class="sub fp-hint">Tap a lit region, a city or a country's bubble to see your trips there. Tap a number above for the list.</p>
+    ${S.fpUsed ? '' : '<p class="sub fp-hint">Tap a place to see your trips there.</p>'}
     </div>`;
 }
 // When the map shows only some trips ("Who went", or the year slider): says which, and clears it.
@@ -540,6 +541,7 @@ function paintFoot(){
 // crowd into blots). Zoomed in, the dots show, with the regions you've been to in lime labels and country
 // names in plain bold; a label for a place you've been moves aside rather than being left out. The legend
 // lists only what the map shows.
+const FP_NAMED = 5; // bubbles that show their country's name
 const FP_BUBBLES = 0.6; // screen pixels per map unit below which countries show as bubbles
 function footLabels(){
   const host = document.getElementById('fplabs'), bubs = document.getElementById('fpbubs'), el = document.getElementById('fpmap'); if(!host || !el || !FPV) return;
@@ -556,11 +558,13 @@ function footLabels(){
   const key = [anyPast ? '<li><span class="k k-reg"></span>Visited region</li><li><span class="k k-cty"></span>Visited country</li>' : '',
     fp.dots.length ? (far ? '<li><span class="k k-bub">3</span>Cities there</li>' : '<li><span class="k k-dot"></span>City</li>') : '',
     anyUp ? '<li><span class="k k-up"></span>Coming up</li>' : '', homeIn ? `<li>${I('home','sm')}Home</li>` : ''].join('');
-  let k = el.querySelector('.fp-key'); if(!k){ k = document.createElement('ul'); k.className = 'fp-key'; k.setAttribute('aria-label', 'Map key'); el.appendChild(k); }
+  // It's folded behind a small "Key" button until asked for.
+  let k = el.querySelector('.fp-key'); if(!k){ k = document.createElement('ul'); k.className = 'fp-key'; k.id = 'fpkey'; k.setAttribute('aria-label', 'Map key'); el.appendChild(k); }
   if(k.innerHTML !== key) k.innerHTML = key;
+  k.hidden = !S.fpKey; const kb = el.querySelector('.fp-keybtn'); if(kb){ kb.hidden = !key; kb.setAttribute('aria-expanded', String(!!S.fpKey)); }
   // Labels keep clear of the key, the buttons and the filter.
   const mb = el.getBoundingClientRect();
-  el.querySelectorAll('.fp-key, .fp-tools, .fp-filter').forEach(n => { const r = n.getBoundingClientRect(); if(r.width) placed.push([r.left - mb.left - 4, r.top - mb.top - 4, r.right - mb.left + 4, r.bottom - mb.top + 4]); });
+  el.querySelectorAll('.fp-key, .fp-keybtn, .fp-tools, .fp-filter').forEach(n => { const r = n.getBoundingClientRect(); if(r.width) placed.push([r.left - mb.left - 4, r.top - mb.top - 4, r.right - mb.left + 4, r.bottom - mb.top + 4]); });
   // Home first: everything else keeps clear of it.
   if(homeIn){ const [x, y] = px(hp[0], hp[1]); placed.push([x - 10, y - 10, x + 10, y + 10]); html += `<span class="fp-home" style="left:${esc((x / W * 100).toFixed(2))}%;top:${esc((y / H * 100).toFixed(2))}%">${I('home','sm')}</span>`; }
   if(far){
@@ -576,12 +580,12 @@ function footLabels(){
     const free = (x, y, w, h, far) => ring(w, h, far).map(([dx, dy]) => [x + dx, y + dy]).find(([cx, cy]) => cx - w / 2 > 2 && cx + w / 2 < W - 50 && cy - h / 2 > 2 && cy + h / 2 < H - 2 && !hits([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]));
     // A country with no room anywhere near joins the nearest bubble, which then zooms in on them all.
     const out = [];
-    list.forEach(b => {
+    list.forEach((b, i) => {
       const [x, y] = px(b.x, b.y), name = fpCountryName(b.cc), h = 32;
-      // Close by with its name, else close by as a number, else a little further out as a number.
-      const wide = name.length * 7.2 + 50; let w = wide, small = false, at = free(x, y, w, h);
+      // The busiest few carry their names; the rest are numbers (named on hover, and when tapped they zoom in).
+      // Close by with its name, else close by as a number, else it joins the nearest bubble.
+      const wide = name.length * 7.2 + 50; let w = wide, small = false, at = i < FP_NAMED ? free(x, y, w, h) : null;
       if(!at){ at = free(x, y, 34, h); if(at){ small = true; w = 34; } }
-      if(!at){ at = free(x, y, 34, h, true); if(at){ small = true; w = 34; } }
       if(!at && out.length){ const near = out.reduce((m, o) => Math.hypot(o.x - x, o.y - y) < Math.hypot(m.x - x, m.y - y) ? o : m); near.all.push(b); return; }
       if(!at) at = [x, y];
       placed.push([at[0] - w / 2, at[1] - h / 2, at[0] + w / 2, at[1] + h / 2]);
@@ -600,10 +604,12 @@ function footLabels(){
     const at = (lat, lon, o) => { const p = fpProject(lat, lon); if(p) cand.push(Object.assign(o, { x:p[0], y:p[1] })); };
     Object.entries(lit).forEach(([k, o]) => { const u = WM.byKey[k]; if(u) at(u.ll[0], u.ll[1], { t:u.n, cls:o.past ? 'v' : 'u', pr:3, need:u.w * sc > 26 || sc > 0.9, move:true }); });
     Object.entries(fp.byCountry).forEach(([cc, o]) => { const c = WM.countries[cc]; if(c) at(c[2], c[1], { t:c[0], cls:'c cv', pr:4, need:true, move:2 }); });
-    // Countries you haven't been to are named once you zoom in; region names show inside the countries
-    // you've been to, and everywhere once you're zoomed right in.
-    if(sc > 0.7) Object.entries(WM.countries).forEach(([cc, c]) => { if(!fp.byCountry[cc] && c[3] * sc > 90) at(c[2], c[1], { t:c[0], cls:'c', pr:2, need:true }); });
-    if(sc > 1.1) WM.units.forEach(u => { if(!lit[u.k] && (u.cc in fp.byCountry || sc > 3) && u.w * sc > 46) at(u.ll[0], u.ll[1], { t:u.n, cls:'', pr:0, need:true }); });
+    // Big countries you haven't been to are named once you zoom in; the other regions of a country you've
+    // been to are named only once you're zoomed right into it. Nothing else, so the map stays quiet.
+    // At most a few of each, the biggest in view.
+    const biggest = (list, size, n) => list.filter(x => { const p = fpProject(x.lat, x.lon); return p && inView(p[0], p[1]); }).sort((a, b) => size(b) - size(a)).slice(0, n);
+    if(sc > 0.7) biggest(Object.entries(WM.countries).filter(([cc, c]) => !fp.byCountry[cc] && c[3] * sc > 130).map(([cc, c]) => ({ c, lat:c[2], lon:c[1] })), x => x.c[3], 4).forEach(({ c }) => at(c[2], c[1], { t:c[0], cls:'c', pr:2, need:true }));
+    if(sc > 2.5) biggest(WM.units.filter(u => !lit[u.k] && u.cc in fp.byCountry && u.w * sc > 60).map(u => ({ u, lat:u.ll[0], lon:u.ll[1] })), x => x.u.w, 3).forEach(({ u }) => at(u.ll[0], u.ll[1], { t:u.n, cls:'', pr:0, need:true }));
     cand.filter(c => c.need && inView(c.x, c.y)).sort((a, b) => b.pr - a.pr).forEach(c => {
       const [x, y] = px(c.x, c.y); const w = c.t.length * (c.cls.includes('c') ? 7.4 : 6.8) + 10, h = 16;
       const spots = c.move ? [[0, 0], [0, 14], [0, -14], [0, 26], [0, -26], [w / 2 + 8, 0], [-w / 2 - 8, 0]].concat(c.move > 1 ? [[0, 40], [0, -40], [w / 2 + 8, 24], [-w / 2 - 8, -24], [w / 2 + 8, -24], [-w / 2 - 8, 24], [0, 60], [0, -60], [w + 16, 0], [-w - 16, 0]] : []) : [[0, 0]];
@@ -621,7 +627,7 @@ const fpUnits = (cx, cy) => { const b = document.getElementById('fpmap').getBoun
 document.addEventListener('pointerdown', e => {
   if(!e.target.closest || !e.target.closest('#fpmap')) return;
   FPP.moved = 0; // a new touch: whatever it is, it's not the end of the last drag
-  if(e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key') || !FPV) return;
+  if(e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key, .fp-keybtn') || !FPV) return;
   FPP.pts.set(e.pointerId, [e.clientX, e.clientY]); FPP.user = true;
   if(FPP.pts.size === 2){ const [a, b] = [...FPP.pts.values()]; FPP.pinch = { d:Math.hypot(a[0] - b[0], a[1] - b[1]), w:FPV[2] }; }
 });
@@ -641,9 +647,9 @@ document.addEventListener('pointermove', e => {
 const fpEnd = e => { FPP.pts.delete(e.pointerId); if(FPP.pts.size < 2) FPP.pinch = null; };
 document.addEventListener('pointerup', fpEnd); document.addEventListener('pointercancel', fpEnd);
 document.addEventListener('wheel', e => { if(!e.target.closest || !e.target.closest('#fpmap') || !e.ctrlKey || !FPV) return; e.preventDefault(); const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(Math.exp(-e.deltaY * 0.01), ux, uy); }, { passive:false });
-document.addEventListener('dblclick', e => { if(!e.target.closest || !e.target.closest('#fpmap') || e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key, .fp-bub') || !FPV) return; const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(2, ux, uy); });
+document.addEventListener('dblclick', e => { if(!e.target.closest || !e.target.closest('#fpmap') || e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key, .fp-keybtn, .fp-bub') || !FPV) return; const [ux, uy] = fpUnits(e.clientX, e.clientY); zoomFoot(2, ux, uy); });
 // A tap at the end of a drag is not a tap on a region.
-document.addEventListener('click', e => { if(FPP.moved > 8 && e.target.closest && e.target.closest('#fpmap') && !e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key')){ e.stopImmediatePropagation(); e.preventDefault(); FPP.moved = 0; } }, true);
+document.addEventListener('click', e => { if(FPP.moved > 8 && e.target.closest && e.target.closest('#fpmap') && !e.target.closest('.fp-tools, .fp-panel, .fp-filter, .fp-key, .fp-keybtn')){ e.stopImmediatePropagation(); e.preventDefault(); FPP.moved = 0; } }, true);
 window.addEventListener('resize', () => { if(FPV && document.getElementById('fpmap')) refitFoot(); });
 function untilText(t, now){ const m = (+t.slice(0, 2) * 60 + +t.slice(3)) - (+now.slice(0, 2) * 60 + +now.slice(3)); if(m <= 0) return 'now'; const h = Math.floor(m / 60), mm = m % 60; return 'in ' + (h ? h + ' h' + (mm ? ' ' + mm + ' min' : '') : mm + ' min'); }
 function nextUp(i){

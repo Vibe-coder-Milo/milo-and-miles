@@ -438,6 +438,7 @@ function tripDatesErr(from, to){
 
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if(!el) return;
+  if(/^fp(u|country|list|go)$/.test(el.dataset.act) && !S.fpUsed){ S.fpUsed = true; document.querySelector('.fp-hint')?.remove(); }
   const a = el.dataset.act; if(a === 'closebg' && e.target !== el) return;
   const t = T();
   switch(a){
@@ -510,6 +511,9 @@ document.addEventListener('click', e => {
     case 'confirmyes': { const fn = S.confirm.fn; S.dialog = null; fn(); } break;
     case 'fpu': { const k = el.dataset.k; if(S.fp && S.fp.lit[k]){ S.hlRegion = S.hlRegion === k ? null : k; S.fpList = null; break; } return; }
     case 'fppanelx': S.hlRegion = null; S.fpList = null; break;
+    case 'fpkey': {
+      S.fpKey = !S.fpKey; const m = document.getElementById('fpmap'); if(m) footLabels(); return;
+    }
     case 'fplist': {
       const v = ['countries', 'regions', 'cities', 'years', 'trips'].find(x => x === el.dataset.v); if(!v) return;
       if(v === 'trips'){ S.fpList = null; S.hlRegion = null; render(); document.getElementById('h-trips')?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
